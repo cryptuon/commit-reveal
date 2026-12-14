@@ -418,3 +418,9 @@ class TestSecurityProperties:
         # All commitments should be unique (each uses a fresh random salt;
         # collisions are cryptographically unlikely)
         assert len(commitments) == len(test_values)
+
+    def test_commit_reveal_path_like_value(self, scheme):
+        """Path-like substrings are ordinary committed text."""
+        for value in ("see ~/notes", "../README"):
+            commitment, salt = scheme.commit(value)
+            assert scheme.reveal(value, salt, commitment) is True
