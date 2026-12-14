@@ -130,14 +130,7 @@ def validate_string_value(value: str) -> str:
     if "\x00" in value:
         raise SecurityError("String contains null bytes")
 
-    # Check for potential directory traversal attempts
-    dangerous_patterns = ["../", "..\\", "~/", "/etc/", "/proc/", "/sys/"]
-    value_lower = value.lower()
-    for pattern in dangerous_patterns:
-        if pattern in value_lower:
-            raise SecurityError(
-                f"String contains potentially dangerous pattern: {pattern}"
-            )
+    # Path-like values are fine: only hashed, never used as a path.
 
     return value
 
