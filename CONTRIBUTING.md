@@ -9,7 +9,7 @@ Thanks for your interest in contributing. `commit-reveal` is a small cryptograph
 - Comment on the issue to claim it before you start, keep each PR to one issue, and link it with `Fixes #N`.
 - Questions go to [Q&A in Discussions](https://github.com/cryptuon/commit-reveal/discussions/categories/q-a), and design questions to [Ideas](https://github.com/cryptuon/commit-reveal/discussions/categories/ideas).
 - The organisation-wide guide is at https://github.com/cryptuon/.github/blob/main/CONTRIBUTING.md, and the code of conduct at https://github.com/cryptuon/.github/blob/main/CODE_OF_CONDUCT.md.
-- **Security problems:** report them privately (see [SECURITY.md](SECURITY.md)), never in a public issue.
+- **Security problems:** open an issue with the `security` label (findings are public on purpose while the project is pre-launch); see [SECURITY.md](SECURITY.md) for the private option.
 
 ## Development setup
 
@@ -54,6 +54,13 @@ Changes to the commitment encoding or proof format are breaking for anyone holdi
 
 - Update the README and the docs site (`documentation/`) when public behaviour changes.
 - Don't add security or performance claims without a test or benchmark in the repo that backs them.
+
+## Releasing
+
+Maintainers only. Move the `[Unreleased]` entries in `CHANGELOG.md` (and its copy in `documentation/docs/changelog.md`) under a new `## [X.Y.Z] - YYYY-MM-DD` heading, bump the version in `pyproject.toml`, and merge that to `main`.
+Then tag the merge commit `vX.Y.Z` and push the tag (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+The release workflow creates a draft GitHub Release with that `CHANGELOG.md` section as its notes, and fails if the section is missing.
+Check the draft on the Releases page and publish it; publishing it starts the PyPI job in `ci.yml`.
 
 ## License
 

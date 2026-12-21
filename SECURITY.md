@@ -4,12 +4,12 @@
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue, discussion or pull request for a security problem.**
+`commit-reveal` is pre-launch. Security findings are tracked in **public issues** on purpose, so that fixes and discussion stay visible.
 
-1. **Preferred:** use GitHub private vulnerability reporting. Go to the [Security tab](https://github.com/cryptuon/commit-reveal/security) of this repository and click **Report a vulnerability**.
-2. **Fallback:** email **contact@cryptuon.com** with the subject line `SECURITY: commit-reveal`.
+1. **Default:** open an issue with the `security` label: https://github.com/cryptuon/commit-reveal/issues/new
+2. **If a finding must stay private** (for example, it affects a deployment someone else runs), use **[Report a vulnerability](https://github.com/cryptuon/commit-reveal/security/advisories/new)** instead, or email **contact@cryptuon.com** with the subject line `SECURITY: commit-reveal`.
 
-We aim to acknowledge reports within 3 working days and to agree a disclosure timeline with you. Please include:
+We aim to acknowledge reports within 3 working days, and to agree a disclosure timeline with you if you reported privately. Please include:
 
 - a description of the issue and its impact (which property breaks: hiding, binding, proof soundness, CLI storage, ...)
 - a minimal proof of concept

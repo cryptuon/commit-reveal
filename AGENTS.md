@@ -42,7 +42,7 @@ The CI integration job also pipes values into `python -m commit_reveal.secure_cl
 - Security, coverage and performance claims in `README.md`, `SECURITY.md` and `documentation/`, unless your change adds the test or benchmark that backs them.
 - The `release` job in `.github/workflows/ci.yml` (publishes to PyPI with a maintainer secret) unless the issue is about releases.
 - `poetry.lock` beyond what your change needs.
-- Anything describing an unfixed vulnerability. Security reports go through private vulnerability reporting (`SECURITY.md`).
+- Anything describing an unfixed vulnerability. Security findings go in public issues with the `security` label by default; private vulnerability reporting is for findings that must stay private (`SECURITY.md`).
 
 ## Picking work
 
