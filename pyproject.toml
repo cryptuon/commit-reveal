@@ -31,16 +31,16 @@ python = ">=3.10"
 
 [tool.poetry.group.dev.dependencies]
 # Testing
-pytest = "^8.0"
-pytest-cov = "^6.0"
+pytest = ">=8,<10"
+pytest-cov = ">=6,<8"
 pytest-xdist = "^3.0"
 hypothesis = "^6.0"
 coverage = "^7.0"
 
 # Code quality
-black = "^25.0"
-ruff = "^0.14"
-mypy = "^1.13"
+black = ">=25,<27"
+ruff = ">=0.14,<0.18"
+mypy = ">=1.13,<3.0"
 
 # Security
 bandit = "^1.8"
@@ -54,7 +54,7 @@ optional = true
 [tool.poetry.group.docs.dependencies]
 mkdocs = "^1.5"
 mkdocs-material = "^9.5"
-mkdocs-minify-plugin = "^0.7"
+mkdocs-minify-plugin = ">=0.7,<0.9"
 
 [tool.poetry.scripts]
 commit-reveal = "commit_reveal.cli:main"
