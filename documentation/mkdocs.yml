@@ -97,7 +97,8 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/cryptuon/commit-reveal
-    - icon: fontawesome/brands/python
-      link: https://pypi.org/project/commit-reveal/
+    # TODO(#12): restore PyPI link once published
+    # - icon: fontawesome/brands/python
+    #   link: https://pypi.org/project/commit-reveal/
 
 copyright: Copyright &copy; 2026 Cryptuon Research

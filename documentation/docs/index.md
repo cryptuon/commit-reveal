@@ -34,8 +34,11 @@
 
 ## Quick Install
 
+!!! note
+    `commit-reveal` is not yet published on PyPI (tracked in [#12](https://github.com/cryptuon/commit-reveal/issues/12)). Install it directly from GitHub.
+
 ```bash
-pip install commit-reveal
+pip install "git+https://github.com/cryptuon/commit-reveal.git"
 ```
 
 ## Quick Example

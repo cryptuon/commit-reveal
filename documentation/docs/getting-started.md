@@ -11,16 +11,19 @@ This prevents participants from changing their minds after seeing others' commit
 
 ## Installation
 
+!!! note
+    `commit-reveal` is not yet published on PyPI (tracked in [#12](https://github.com/cryptuon/commit-reveal/issues/12)). Install it directly from GitHub.
+
 === "pip"
 
     ```bash
-    pip install commit-reveal
+    pip install "git+https://github.com/cryptuon/commit-reveal.git"
     ```
 
 === "Poetry"
 
     ```bash
-    poetry add commit-reveal
+    poetry add "git+https://github.com/cryptuon/commit-reveal.git"
     ```
 
 === "From source"
