@@ -11,6 +11,10 @@ import sys
 from pathlib import Path
 from typing import Dict, Any, List
 
+from commit_reveal._private_files import (
+    ensure_private_directory,
+    write_private_json,
+)
 from commit_reveal.validation import sanitize_filename
 
 
@@ -37,7 +41,7 @@ def load_old_commitment(name: str) -> Dict[str, Any]:
 
 def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
     """Save a commitment in the new secure format."""
-    storage_path = get_storage_path()
+    storage_path = ensure_private_directory(get_storage_path())
     safe_name = sanitize_filename(name)
     commitment_file = storage_path / f"{safe_name}.json"
 
