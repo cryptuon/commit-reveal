@@ -2,6 +2,7 @@
 
 import json
 import os
+import stat
 from pathlib import Path
 from typing import Any, Dict
 
@@ -13,6 +14,8 @@ def ensure_private_directory(path: Path) -> Path:
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     if path.is_symlink() or not path.is_dir():
         raise OSError(f"Storage path is not a directory: {path}")
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        print(f"Tightened permissions on {path} to owner-only (0700).")
     path.chmod(0o700)
     return path
 
