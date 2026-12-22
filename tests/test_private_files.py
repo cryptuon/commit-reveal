@@ -62,6 +62,33 @@ def test_write_private_json_created_owner_only_under_loose_umask(tmp_path):
     assert json.loads(target.read_text(encoding="utf-8"))["salt"] == "def"
 
 
+def test_cli_commit_refuses_overwrite_without_force(
+    tmp_path, monkeypatch, capsys
+):
+    storage = tmp_path / ".commit-reveal"
+    monkeypatch.setattr(secure_cli, "get_storage_path", lambda: storage)
+    monkeypatch.setattr(
+        secure_cli.getpass, "getpass", lambda prompt="": "secret-value"
+    )
+
+    monkeypatch.setattr("sys.argv", ["secure-cli", "commit", "bid"])
+    secure_cli.main()
+    saved = storage / "bid.json"
+    original = saved.read_text(encoding="utf-8")
+
+    with pytest.raises(SystemExit) as excinfo:
+        secure_cli.main()
+    assert excinfo.value.code == 1
+    assert "--force" in capsys.readouterr().out
+    assert saved.read_text(encoding="utf-8") == original
+
+    monkeypatch.setattr(
+        "sys.argv", ["secure-cli", "commit", "bid", "--force"]
+    )
+    secure_cli.main()
+    assert saved.read_text(encoding="utf-8") != original
+
+
 @posix_only
 def test_write_private_json_refuses_symlink(tmp_path):
     victim = tmp_path / "victim.json"
