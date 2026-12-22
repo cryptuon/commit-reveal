@@ -64,11 +64,7 @@ def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
             "response": zkp_data.get("response", 0),
         }
 
-    with open(commitment_file, "w") as f:
-        json.dump(secure_data, f, indent=2)
-
-    # Set secure file permissions
-    commitment_file.chmod(0o600)
+    write_private_json(commitment_file, secure_data, overwrite=True)
 
 
 def backup_commitment(name: str, data: Dict[str, Any]) -> None:
@@ -78,10 +74,7 @@ def backup_commitment(name: str, data: Dict[str, Any]) -> None:
     ensure_private_directory(backup_dir)
 
     backup_file = backup_dir / f"{name}.json.backup"
-    with open(backup_file, "w") as f:
-        json.dump(data, f, indent=2)
-
-    backup_file.chmod(0o600)
+    write_private_json(backup_file, data, overwrite=True)
 
 
 def find_old_commitments() -> List[str]:
