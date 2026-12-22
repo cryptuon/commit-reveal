@@ -20,7 +20,7 @@ We credit reporters in the release notes unless they prefer to stay anonymous. T
 
 ## Current status (December 2026)
 
-- A design review in December 2026 found issues in the 1.0 commitment encoding and in what the Schnorr proof establishes. They are tracked in a private security advisory and are planned for a 2.0 release with a versioned commitment format. **Until then, do not use 1.0 where a dishonest committer has something to gain.**
+- **Published advisory, unfixed: [GHSA-q6gw-w9gh-vxw9](https://github.com/cryptuon/commit-reveal/security/advisories/GHSA-q6gw-w9gh-vxw9) (high).** 1.0 commitments are not binding: a committer can shift bytes between the value and the salt, or exploit type confusion, to open one commitment to more than one value. The advisory lists workarounds (fixed salt length, a single value type, checking `verify_commitment_consistency` at reveal). The fix changes the commitment format and is tracked in [RFC #3](https://github.com/cryptuon/commit-reveal/discussions/3). **Until it ships, do not use 1.0 where a dishonest committer has something to gain unless you apply those workarounds.**
 - No external audit has been done. The elliptic-curve code is a pure-Python, non-constant-time implementation written for this library.
 
 ## Supported versions

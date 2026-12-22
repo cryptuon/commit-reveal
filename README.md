@@ -43,6 +43,9 @@ funds, or settle on-chain by itself.
 
 Alpha (version 1.0.0 in `pyproject.toml`). **Not published on PyPI**: install from this repository (see Quick start).
 
+> [!WARNING]
+> **Security advisory, unfixed:** 1.0 commitments are not binding ([GHSA-q6gw-w9gh-vxw9](https://github.com/cryptuon/commit-reveal/security/advisories/GHSA-q6gw-w9gh-vxw9), high). Read the advisory's workarounds before relying on commitments where the committer could cheat. The fix is a versioned commitment format ([RFC #3](https://github.com/cryptuon/commit-reveal/discussions/3)).
+
 | | |
 |---|---|
 | Works | Hash commitments (8 algorithms), reveal/verify, Schnorr proof creation and verification, consistency check at reveal, secure and legacy CLIs, migration tool, audit trail |
