@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The secure CLI no longer overwrites an existing commitment's salt without `--force`, and private commitment files are created owner-only (0600) with the storage directory tightened to 0700 (#18).
+
 - Committed values that contain path-like substrings (for example `../`) are no longer rejected (#25).
 - The legacy CLI's ZKP commands now use the 1.0 proof format instead of the pre-1.0 3-tuple.
 
