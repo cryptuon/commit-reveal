@@ -1,6 +1,7 @@
 # Audit Trail
 
-The audit trail logs commit-reveal operations. It is enabled by default.
+Auditing is off by default in the library and the secure CLI. Set
+`enable_audit=True` on `CommitRevealScheme` to enable it in the library.
 
 !!! warning "Integrity, not tamper evidence"
     Each event carries an unkeyed SHA-256 hash of its own fields. That detects accidental
@@ -11,14 +12,27 @@ The audit trail logs commit-reveal operations. It is enabled by default.
 
 ```python
 from commit_reveal import CommitRevealScheme
-from commit_reveal.audit import get_audit_trail
 
-# Audit trail is enabled by default
 cr = CommitRevealScheme(enable_audit=True)
 
 # Operations are automatically logged
 commitment, salt = cr.commit("secret")   # logged
 result = cr.reveal("secret", salt, commitment)  # logged
+```
+
+Each call to `commit`, `reveal` (including its alias `verify`), `create_zkp_proof`
+or `verify_zkp_proof` records one event. The event includes the operation, hash
+algorithm and success flag. A failed check or an exception records `success=False`.
+The scheme never passes the value or salt to the audit trail.
+
+To choose a directory for one scheme, pass an `AuditTrail` when enabling auditing.
+
+```python
+from pathlib import Path
+from commit_reveal.audit import AuditTrail
+
+trail = AuditTrail(Path("logs"))
+cr = CommitRevealScheme(enable_audit=True, audit_trail=trail)
 ```
 
 ## AuditTrail
@@ -33,7 +47,8 @@ from commit_reveal.audit import AuditTrail, get_audit_trail, set_audit_trail
 AuditTrail(audit_dir: Optional[Path] = None)
 ```
 
-Default directory: `~/.commit-reveal/audit/`. Stores events in `audit.jsonl` with `0600` permissions.
+The first write creates the directory (default `~/.commit-reveal/audit/`) and
+the `audit.jsonl` file with file permissions `0600`.
 
 ### Session Context
 
