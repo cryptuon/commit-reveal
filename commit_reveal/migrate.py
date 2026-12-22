@@ -73,9 +73,9 @@ def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
 
 def backup_commitment(name: str, data: Dict[str, Any]) -> None:
     """Create a backup of the old commitment format."""
-    storage_path = get_storage_path()
+    storage_path = ensure_private_directory(get_storage_path())
     backup_dir = storage_path / "backup"
-    backup_dir.mkdir(mode=0o700, exist_ok=True)
+    ensure_private_directory(backup_dir)
 
     backup_file = backup_dir / f"{name}.json.backup"
     with open(backup_file, "w") as f:
