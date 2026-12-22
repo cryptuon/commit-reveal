@@ -78,8 +78,7 @@ def save_secure_commitment(
         write_private_json(commitment_file, data, overwrite=force)
     except FileExistsError:
         raise FileExistsError(
-            f"Commitment '{safe_name}' already exists; "
-            "pass --force to overwrite it"
+            f"Commitment '{safe_name}' already exists; " "pass --force to overwrite it"
         ) from None
 
 
