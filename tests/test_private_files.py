@@ -82,11 +82,11 @@ def test_migrate_writes_private_files(tmp_path, monkeypatch):
     monkeypatch.setattr(migrate, "get_storage_path", lambda: storage)
 
     migrate.backup_commitment("bid", {"salt": "old"})
-    backups = list((storage / "backups").glob("*.json"))
+    backups = list((storage / "backup").glob("*.backup"))
     assert len(backups) == 1
-    assert _mode(storage / "backups") == 0o700
+    assert _mode(storage / "backup") == 0o700
     assert _mode(backups[0]) == 0o600
 
-    migrate.save_secure_commitment("bid", b"commitment", b"salt")
+    migrate.save_secure_commitment("bid", {"commitment": "aa", "salt": "bb"})
     assert _mode(storage) == 0o700
     assert _mode(storage / "bid.json") == 0o600
