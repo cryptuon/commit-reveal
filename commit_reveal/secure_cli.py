@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from commit_reveal import CommitRevealScheme, ValidationError, SecurityError
+from commit_reveal._private_files import (
+    ensure_private_directory,
+    write_private_json,
+)
 from commit_reveal.validation import sanitize_filename
 
 
@@ -27,12 +31,16 @@ def get_storage_path() -> Path:
 def ensure_storage_directory() -> Path:
     """Ensure the .commit-reveal directory exists with proper permissions."""
     storage_path = get_storage_path()
-    storage_path.mkdir(mode=0o700, exist_ok=True)  # Owner read/write/execute only
+    ensure_private_directory(storage_path)
     return storage_path
 
 
 def save_secure_commitment(
-    name: str, commitment: bytes, salt: bytes, zkp_data: Optional[Dict[str, Any]] = None
+    name: str,
+    commitment: bytes,
+    salt: bytes,
+    zkp_data: Optional[Dict[str, Any]] = None,
+    force: bool = False,
 ) -> None:
     """
     Save a commitment securely without storing the plaintext value.
@@ -66,12 +74,13 @@ def save_secure_commitment(
             "response": int(zkp_data["response"]),
         }
 
-    # Write with secure permissions
-    with open(commitment_file, "w") as f:
-        json.dump(data, f, indent=2)
-
-    # Set secure file permissions (owner read/write only)
-    commitment_file.chmod(0o600)
+    try:
+        write_private_json(commitment_file, data, overwrite=force)
+    except FileExistsError:
+        raise FileExistsError(
+            f"Commitment '{safe_name}' already exists; "
+            "pass --force to overwrite it"
+        ) from None
 
 
 def load_commitment(name: str) -> Optional[Dict[str, Any]]:
@@ -190,6 +199,11 @@ Security Notes:
     # Commit command
     commit_parser = subparsers.add_parser("commit", help="Commit to a value")
     commit_parser.add_argument("name", help="Name for the commitment")
+    commit_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing commitment with the same name",
+    )
 
     # Reveal command
     reveal_parser = subparsers.add_parser("reveal", help="Reveal a committed value")
@@ -245,13 +259,15 @@ Security Notes:
                         "response": response,
                     }
 
-                save_secure_commitment(args.name, commitment, salt, zkp_data)
+                save_secure_commitment(
+                    args.name, commitment, salt, zkp_data, force=args.force
+                )
                 print(f"✓ Commitment '{args.name}' created successfully")
                 print(f"Commitment: {commitment.hex()}")
                 if args.zkp:
                     print("✓ Zero-knowledge proof generated")
 
-            except (ValidationError, SecurityError) as e:
+            except (ValidationError, SecurityError, FileExistsError) as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
@@ -294,7 +310,7 @@ Security Notes:
                     print("✗ Reveal failed! The value does not match the commitment.")
                     sys.exit(1)
 
-            except (ValidationError, SecurityError) as e:
+            except (ValidationError, SecurityError, FileExistsError) as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
@@ -352,7 +368,7 @@ Security Notes:
                     )
                     sys.exit(1)
 
-            except (ValidationError, SecurityError) as e:
+            except (ValidationError, SecurityError, FileExistsError) as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
