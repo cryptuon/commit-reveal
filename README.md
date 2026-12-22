@@ -236,9 +236,12 @@ docs/              older Markdown notes
 
 ### API at a glance
 
+Auditing is off by default. Set `enable_audit=True` to log operation metadata.
+Pass an `AuditTrail` as `audit_trail` to choose the log directory.
+
 ```python
 class CommitRevealScheme:
-    def __init__(self, hash_algorithm='sha256', use_zkp=False, enable_audit=True): ...
+    def __init__(self, hash_algorithm='sha256', use_zkp=False, enable_audit=False, audit_trail=None): ...
 
     def commit(value, salt=None) -> tuple[bytes, bytes]: ...
     def reveal(value, salt, commitment) -> bool: ...

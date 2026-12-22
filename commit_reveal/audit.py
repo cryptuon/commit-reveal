@@ -105,17 +105,15 @@ class AuditTrail:
             audit_dir = home / ".commit-reveal" / "audit"
 
         self.audit_dir = audit_dir
-        self.audit_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
 
         # Thread-local storage for session context
         self._local = threading.local()
 
-        # Initialize audit log file
         self.log_file = self.audit_dir / "audit.jsonl"
-        self._ensure_log_file()
 
     def _ensure_log_file(self) -> None:
         """Ensure audit log file exists with proper permissions."""
+        self.audit_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
         if not self.log_file.exists():
             self.log_file.touch(mode=0o600)
         else:
@@ -225,6 +223,7 @@ class AuditTrail:
     def _write_event(self, event: AuditEvent) -> None:
         """Write an audit event to the log file."""
         try:
+            self._ensure_log_file()
             with open(self.log_file, "a", encoding="utf-8") as f:
                 json.dump(event.to_dict(), f, separators=(",", ":"))
                 f.write("\n")
