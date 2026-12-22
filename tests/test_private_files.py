@@ -65,9 +65,7 @@ def test_write_private_json_created_owner_only_under_loose_umask(tmp_path):
 def test_cli_commit_refuses_overwrite_without_force(tmp_path, monkeypatch, capsys):
     storage = tmp_path / ".commit-reveal"
     monkeypatch.setattr(secure_cli, "get_storage_path", lambda: storage)
-    monkeypatch.setattr(
-        secure_cli.getpass, "getpass", lambda prompt="": "secret-value"
-    )
+    monkeypatch.setattr(secure_cli.getpass, "getpass", lambda prompt="": "secret-value")
 
     monkeypatch.setattr("sys.argv", ["secure-cli", "commit", "bid"])
     secure_cli.main()
