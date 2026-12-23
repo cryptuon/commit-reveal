@@ -11,6 +11,7 @@ LEGACY = {"value": "private-bid", "commitment": "abc", "salt": "123"}
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     path = tmp_path / ".commit-reveal"
     path.mkdir()
     (path / "bid.json").write_text(json.dumps(LEGACY))
