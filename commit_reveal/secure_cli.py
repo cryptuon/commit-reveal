@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Secure CLI tool for the commit-reveal library.
 
@@ -7,13 +6,13 @@ security practices for production use.
 """
 
 import argparse
+import getpass
 import json
 import sys
-import getpass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from commit_reveal import CommitRevealScheme, ValidationError, SecurityError
+from commit_reveal import CommitRevealScheme, SecurityError, ValidationError
 from commit_reveal.validation import sanitize_filename
 
 
@@ -32,7 +31,7 @@ def ensure_storage_directory() -> Path:
 
 
 def save_secure_commitment(
-    name: str, commitment: bytes, salt: bytes, zkp_data: Optional[Dict[str, Any]] = None
+    name: str, commitment: bytes, salt: bytes, zkp_data: dict[str, Any] | None = None
 ) -> None:
     """
     Save a commitment securely without storing the plaintext value.
@@ -74,7 +73,7 @@ def save_secure_commitment(
     commitment_file.chmod(0o600)
 
 
-def load_commitment(name: str) -> Optional[Dict[str, Any]]:
+def load_commitment(name: str) -> dict[str, Any] | None:
     """Load a commitment from the storage directory."""
     storage_path = get_storage_path()
     safe_name = sanitize_filename(name)
@@ -89,12 +88,12 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
         print("Warning: Commitment file has insecure permissions", file=sys.stderr)
 
     with open(commitment_file, "r") as f:
-        data: Dict[str, Any] = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     return data
 
 
-def list_commitments() -> List[str]:
+def list_commitments() -> list[str]:
     """List all commitments in the storage directory."""
     storage_path = get_storage_path()
     if not storage_path.exists():
@@ -412,7 +411,7 @@ Security Notes:
     except KeyboardInterrupt:
         print("\nOperation cancelled.", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report failures at the CLI boundary
         print(f"Unexpected error: {e}", file=sys.stderr)
         sys.exit(1)
 

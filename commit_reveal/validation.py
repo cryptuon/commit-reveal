@@ -7,19 +7,14 @@ to ensure secure operation of the commit-reveal scheme.
 
 import hashlib
 import re
-from typing import Optional, Tuple, Union
 
 
 class ValidationError(Exception):
     """Raised when input validation fails."""
 
-    pass
-
 
 class SecurityError(Exception):
     """Raised when a security violation is detected."""
-
-    pass
 
 
 def validate_hash_algorithm(algorithm: str) -> str:
@@ -76,7 +71,7 @@ def validate_hash_algorithm(algorithm: str) -> str:
     return algorithm
 
 
-def validate_value(value: Union[str, int, bytes]) -> Union[str, int, bytes]:
+def validate_value(value: str | int | bytes) -> str | int | bytes:
     """
     Validate a value for commitment.
 
@@ -184,7 +179,7 @@ def validate_bytes_value(value: bytes) -> bytes:
     return value
 
 
-def validate_salt(salt: Optional[bytes]) -> Optional[bytes]:
+def validate_salt(salt: bytes | None) -> bytes | None:
     """
     Validate a salt value.
 
@@ -245,7 +240,7 @@ def validate_commitment(commitment: bytes) -> bytes:
     return commitment
 
 
-def validate_zkp_public_key(public_key: Tuple[int, int]) -> Tuple[int, int]:
+def validate_zkp_public_key(public_key: tuple[int, int]) -> tuple[int, int]:
     """
     Validate a ZKP public key.
 

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Migration utility for upgrading from insecure CLI storage to secure storage.
 
@@ -9,7 +8,7 @@ values to the new secure format that doesn't store sensitive data.
 import json
 import sys
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any
 
 from commit_reveal.validation import sanitize_filename
 
@@ -21,7 +20,7 @@ def get_storage_path() -> Path:
     return storage_path
 
 
-def load_old_commitment(name: str) -> Dict[str, Any]:
+def load_old_commitment(name: str) -> dict[str, Any]:
     """Load a commitment in the old format."""
     storage_path = get_storage_path()
     commitment_file = storage_path / f"{name}.json"
@@ -30,12 +29,12 @@ def load_old_commitment(name: str) -> Dict[str, Any]:
         raise FileNotFoundError(f"Commitment '{name}' not found")
 
     with open(commitment_file, "r") as f:
-        data: Dict[str, Any] = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     return data
 
 
-def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
+def save_secure_commitment(name: str, data: dict[str, Any]) -> None:
     """Save a commitment in the new secure format."""
     storage_path = get_storage_path()
     safe_name = sanitize_filename(name)
@@ -67,7 +66,7 @@ def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
     commitment_file.chmod(0o600)
 
 
-def backup_commitment(name: str, data: Dict[str, Any]) -> None:
+def backup_commitment(name: str, data: dict[str, Any]) -> None:
     """Create a backup of the old commitment format."""
     storage_path = get_storage_path()
     backup_dir = storage_path / "backup"
@@ -80,7 +79,7 @@ def backup_commitment(name: str, data: Dict[str, Any]) -> None:
     backup_file.chmod(0o600)
 
 
-def find_old_commitments() -> List[str]:
+def find_old_commitments() -> list[str]:
     """Find commitments that need migration."""
     storage_path = get_storage_path()
     if not storage_path.exists():
@@ -96,7 +95,7 @@ def find_old_commitments() -> List[str]:
                 # Check if it's an old format (has value or missing version)
                 if "value" in data or data.get("version", "1.0") == "1.0":
                     old_commitments.append(file.stem)
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 continue
 
     return old_commitments
@@ -126,7 +125,7 @@ def migrate_commitment(name: str, create_backup: bool = True) -> bool:
 
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report failures at the CLI boundary
         print(f"Error migrating '{name}': {e}", file=sys.stderr)
         return False
 
@@ -261,7 +260,7 @@ Examples:
     except KeyboardInterrupt:
         print("\nMigration cancelled.", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report failures at the CLI boundary
         print(f"Unexpected error: {e}", file=sys.stderr)
         sys.exit(1)
 

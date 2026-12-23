@@ -1,20 +1,20 @@
 import hashlib
-import secrets
 import hmac
-from typing import Optional, Tuple, Union
-from .zkp import CommitmentZKP
-from .validation import (
-    validate_hash_algorithm,
-    validate_value,
-    validate_salt,
-    validate_commitment,
-    validate_zkp_public_key,
-    validate_zkp_challenge,
-    validate_zkp_response,
-    validate_zkp_compressed_point,
-    ValidationError,
-)
+import secrets
+
 from .audit import AuditTrail, get_audit_trail
+from .validation import (
+    ValidationError,
+    validate_commitment,
+    validate_hash_algorithm,
+    validate_salt,
+    validate_value,
+    validate_zkp_challenge,
+    validate_zkp_compressed_point,
+    validate_zkp_public_key,
+    validate_zkp_response,
+)
+from .zkp import CommitmentZKP
 
 
 class CommitRevealScheme:
@@ -50,18 +50,18 @@ class CommitRevealScheme:
         self.enable_audit = enable_audit
 
         if use_zkp:
-            self._zkp_system: Optional[CommitmentZKP] = CommitmentZKP()
+            self._zkp_system: CommitmentZKP | None = CommitmentZKP()
         else:
             self._zkp_system = None
 
         if enable_audit:
-            self._audit: Optional[AuditTrail] = get_audit_trail()
+            self._audit: AuditTrail | None = get_audit_trail()
         else:
             self._audit = None
 
     def commit(
-        self, value: Union[str, int, bytes], salt: Optional[bytes] = None
-    ) -> Tuple[bytes, bytes]:
+        self, value: str | int | bytes, salt: bytes | None = None
+    ) -> tuple[bytes, bytes]:
         """
         Commit to a value.
 
@@ -107,9 +107,7 @@ class CommitRevealScheme:
 
         return commitment, validated_salt
 
-    def reveal(
-        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
-    ) -> bool:
+    def reveal(self, value: str | int | bytes, salt: bytes, commitment: bytes) -> bool:
         """
         Reveal a value and verify it matches the commitment.
 
@@ -139,13 +137,11 @@ class CommitRevealScheme:
 
             # Compare commitments securely
             return hmac.compare_digest(recomputed_commitment, validated_commitment)
-        except Exception:
+        except Exception:  # noqa: BLE001 - verification must fail closed
             # If any error occurs during recomputation, the reveal fails
             return False
 
-    def verify(
-        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
-    ) -> bool:
+    def verify(self, value: str | int | bytes, salt: bytes, commitment: bytes) -> bool:
         """
         Verify that a value and salt produce the given commitment.
 
@@ -163,8 +159,8 @@ class CommitRevealScheme:
 
     # Zero-Knowledge Proof methods
     def create_zkp_proof(
-        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
-    ) -> Tuple[Tuple[int, int], bytes, int, int]:
+        self, value: str | int | bytes, salt: bytes, commitment: bytes
+    ) -> tuple[tuple[int, int], bytes, int, int]:
         """
         Create a zero-knowledge proof for the commitment.
 
@@ -201,7 +197,7 @@ class CommitRevealScheme:
     def verify_zkp_proof(
         self,
         commitment: bytes,
-        public_key: Tuple[int, int],
+        public_key: tuple[int, int],
         R_compressed: bytes,
         challenge: int,
         response: int,
@@ -246,16 +242,16 @@ class CommitRevealScheme:
                 validated_challenge,
                 validated_response,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 - verification must fail closed
             # If any error occurs during verification, the proof is invalid
             return False
 
     def verify_commitment_consistency(
         self,
-        value: Union[str, int, bytes],
+        value: str | int | bytes,
         salt: bytes,
         commitment: bytes,
-        public_key: Tuple[int, int],
+        public_key: tuple[int, int],
     ) -> bool:
         """
         Verify that a revealed value/salt pair is consistent with a ZKP public key.

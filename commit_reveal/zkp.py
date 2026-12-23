@@ -7,7 +7,6 @@ elliptic curve cryptography and Schnorr signatures.
 
 import hashlib
 import secrets
-from typing import Tuple, Optional, Union
 
 
 class EllipticCurve:
@@ -29,8 +28,8 @@ class EllipticCurve:
         self.G = (self.gx, self.gy)  # Generator point
 
     def point_add(
-        self, P: Optional[Tuple[int, int]], Q: Optional[Tuple[int, int]]
-    ) -> Optional[Tuple[int, int]]:
+        self, P: tuple[int, int] | None, Q: tuple[int, int] | None
+    ) -> tuple[int, int] | None:
         """Add two points on the elliptic curve."""
         if P is None:
             return Q
@@ -56,15 +55,15 @@ class EllipticCurve:
 
         return (x3, y3)
 
-    def point_multiply(self, k: int, P: Tuple[int, int]) -> Optional[Tuple[int, int]]:
+    def point_multiply(self, k: int, P: tuple[int, int]) -> tuple[int, int] | None:
         """Multiply a point by a scalar using double-and-add algorithm."""
         if k == 0:
             return None
         if k == 1:
             return P
 
-        result: Optional[Tuple[int, int]] = None
-        addend: Optional[Tuple[int, int]] = P
+        result: tuple[int, int] | None = None
+        addend: tuple[int, int] | None = P
 
         while k:
             if k & 1:
@@ -74,14 +73,14 @@ class EllipticCurve:
 
         return result
 
-    def multiply_nonzero(self, k: int, P: Tuple[int, int]) -> Tuple[int, int]:
+    def multiply_nonzero(self, k: int, P: tuple[int, int]) -> tuple[int, int]:
         """Scalar multiplication that must not yield the point at infinity."""
         result = self.point_multiply(k, P)
         if result is None:
             raise ValueError("Scalar multiplication produced the point at infinity")
         return result
 
-    def point_compress(self, point: Optional[Tuple[int, int]]) -> bytes:
+    def point_compress(self, point: tuple[int, int] | None) -> bytes:
         """Compress a point to bytes representation."""
         if point is None:
             return b"\x00" * 33
@@ -90,7 +89,7 @@ class EllipticCurve:
         prefix = b"\x02" if y % 2 == 0 else b"\x03"
         return prefix + x.to_bytes(32, "big")
 
-    def is_valid_point(self, point: Tuple[int, int]) -> bool:
+    def is_valid_point(self, point: tuple[int, int]) -> bool:
         """Check if a point is on the curve."""
         x, y = point
         return (y * y) % self.p == (x * x * x + self.b) % self.p
@@ -104,7 +103,7 @@ class SchnorrZKP:
     of discrete logarithm using the Fiat-Shamir heuristic.
     """
 
-    def __init__(self, curve: Optional[EllipticCurve] = None) -> None:
+    def __init__(self, curve: EllipticCurve | None = None) -> None:
         self.curve = curve or EllipticCurve()
 
     def _hash_to_challenge(self, *args: bytes) -> int:
@@ -115,15 +114,15 @@ class SchnorrZKP:
         digest = hasher.digest()
         return int.from_bytes(digest, "big") % self.curve.n
 
-    def generate_keypair(self) -> Tuple[int, Tuple[int, int]]:
+    def generate_keypair(self) -> tuple[int, tuple[int, int]]:
         """Generate a private/public key pair."""
         private_key = secrets.randbelow(self.curve.n - 1) + 1
         public_key = self.curve.multiply_nonzero(private_key, self.curve.G)
         return private_key, public_key
 
     def create_proof(
-        self, secret: int, public_key: Tuple[int, int], commitment: bytes
-    ) -> Tuple[bytes, int, int]:
+        self, secret: int, public_key: tuple[int, int], commitment: bytes
+    ) -> tuple[bytes, int, int]:
         """
         Create a zero-knowledge proof that we know the secret corresponding to public_key.
 
@@ -154,7 +153,7 @@ class SchnorrZKP:
 
     def verify_proof(
         self,
-        public_key: Tuple[int, int],
+        public_key: tuple[int, int],
         commitment: bytes,
         R_compressed: bytes,
         challenge: int,
@@ -213,7 +212,7 @@ class CommitmentZKP:
         self.schnorr = SchnorrZKP(self.curve)
 
     def _derive_secret_from_commitment_data(
-        self, value: Union[str, int, bytes], salt: bytes
+        self, value: str | int | bytes, salt: bytes
     ) -> int:
         """
         Derive a secret key from value and salt for ZKP purposes.
@@ -246,8 +245,8 @@ class CommitmentZKP:
         return secret
 
     def create_commitment_proof(
-        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
-    ) -> Tuple[Tuple[int, int], bytes, int, int]:
+        self, value: str | int | bytes, salt: bytes, commitment: bytes
+    ) -> tuple[tuple[int, int], bytes, int, int]:
         """
         Create a zero-knowledge proof for a commitment.
 
@@ -271,7 +270,7 @@ class CommitmentZKP:
     def verify_commitment_proof(
         self,
         commitment: bytes,
-        public_key: Tuple[int, int],
+        public_key: tuple[int, int],
         R_compressed: bytes,
         challenge: int,
         response: int,
@@ -288,10 +287,10 @@ class CommitmentZKP:
 
     def verify_commitment_consistency(
         self,
-        value: Union[str, int, bytes],
+        value: str | int | bytes,
         salt: bytes,
         commitment: bytes,
-        public_key: Tuple[int, int],
+        public_key: tuple[int, int],
     ) -> bool:
         """
         Verify that a public key is consistent with value, salt, and commitment.

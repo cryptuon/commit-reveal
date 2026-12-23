@@ -5,13 +5,13 @@ This module provides comprehensive logging and audit capabilities for
 security-critical operations in the commit-reveal scheme.
 """
 
-import json
 import hashlib
+import json
 import threading
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
-from pathlib import Path
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 from .validation import sanitize_filename
 
@@ -23,10 +23,10 @@ class AuditEvent:
         self,
         event_type: str,
         operation: str,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         success: bool = True,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
     ):
         self.event_id = str(uuid.uuid4())
         self.timestamp = datetime.now(timezone.utc)
@@ -60,7 +60,7 @@ class AuditEvent:
         # Compute SHA-256 hash
         return hashlib.sha256(json_str.encode("utf-8")).hexdigest()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert audit event to dictionary."""
         return {
             "event_id": self.event_id,
@@ -93,7 +93,7 @@ class AuditTrail:
     with integrity verification and secure storage.
     """
 
-    def __init__(self, audit_dir: Optional[Path] = None):
+    def __init__(self, audit_dir: Path | None = None):
         """
         Initialize the audit trail.
 
@@ -122,7 +122,7 @@ class AuditTrail:
             # Ensure secure permissions
             self.log_file.chmod(0o600)
 
-    def set_session_context(self, user_id: Optional[str] = None) -> str:
+    def set_session_context(self, user_id: str | None = None) -> str:
         """
         Set session context for audit logging.
 
@@ -137,7 +137,7 @@ class AuditTrail:
         self._local.user_id = user_id
         return session_id
 
-    def get_session_context(self) -> tuple[Optional[str], Optional[str]]:
+    def get_session_context(self) -> tuple[str | None, str | None]:
         """Get current session context."""
         user_id = getattr(self._local, "user_id", None)
         session_id = getattr(self._local, "session_id", None)
@@ -147,7 +147,7 @@ class AuditTrail:
         self,
         event_type: str,
         operation: str,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         success: bool = True,
     ) -> str:
         """
@@ -182,7 +182,7 @@ class AuditTrail:
 
         return event.event_id
 
-    def _sanitize_details(self, details: Dict[str, Any]) -> Dict[str, Any]:
+    def _sanitize_details(self, details: dict[str, Any]) -> dict[str, Any]:
         """
         Sanitize event details to remove sensitive information.
 
@@ -192,7 +192,7 @@ class AuditTrail:
         Returns:
             Sanitized details safe for logging
         """
-        sanitized: Dict[str, Any] = {}
+        sanitized: dict[str, Any] = {}
 
         for key, value in details.items():
             # Never log sensitive values
@@ -208,11 +208,8 @@ class AuditTrail:
             # Log hash algorithm names
             elif key.lower() == "hash_algorithm":
                 sanitized[key] = str(value)
-            # Log boolean flags
-            elif isinstance(value, bool):
-                sanitized[key] = value
-            # Log numeric values
-            elif isinstance(value, (int, float)):
+            # Log boolean flags and numbers
+            elif isinstance(value, (bool, int, float)):
                 sanitized[key] = value
             # For other types, log type and length if applicable
             else:
@@ -228,7 +225,7 @@ class AuditTrail:
             with open(self.log_file, "a", encoding="utf-8") as f:
                 json.dump(event.to_dict(), f, separators=(",", ":"))
                 f.write("\n")
-        except IOError as e:
+        except OSError as e:
             # Log to stderr if we can't write to audit log
             import sys
 
@@ -308,12 +305,12 @@ class AuditTrail:
 
     def get_events(
         self,
-        start_time: Optional[datetime] = None,
-        end_time: Optional[datetime] = None,
-        event_type: Optional[str] = None,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
-    ) -> List[Dict[str, Any]]:
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        event_type: str | None = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         """
         Retrieve audit events with optional filtering.
 
@@ -361,13 +358,13 @@ class AuditTrail:
                         # Skip malformed log entries
                         continue
 
-        except IOError:
+        except OSError:
             # Return empty list if log file doesn't exist or can't be read
             pass
 
         return events
 
-    def verify_integrity(self) -> Dict[str, Any]:
+    def verify_integrity(self) -> dict[str, Any]:
         """
         Verify the integrity of all audit events.
 
@@ -418,7 +415,7 @@ class AuditTrail:
                             {"line": line_num, "error": f"Parse error: {e}"}
                         )
 
-        except IOError:
+        except OSError:
             return {"error": "Could not read audit log file"}
 
         return {
@@ -450,7 +447,7 @@ class AuditTrail:
 
 
 # Global audit trail instance
-_audit_trail: Optional[AuditTrail] = None
+_audit_trail: AuditTrail | None = None
 _audit_lock = threading.Lock()
 
 

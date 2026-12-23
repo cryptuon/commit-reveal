@@ -1,8 +1,22 @@
-import pytest
-import secrets
 import hashlib
+import secrets
+
+import pytest
+
+import commit_reveal
 from commit_reveal.core import CommitRevealScheme
-from commit_reveal.validation import ValidationError
+from commit_reveal.validation import SecurityError, ValidationError
+
+
+def test_public_exports():
+    assert commit_reveal.__all__ == [
+        "CommitRevealScheme",
+        "SecurityError",
+        "ValidationError",
+    ]
+    assert commit_reveal.CommitRevealScheme is CommitRevealScheme
+    assert commit_reveal.SecurityError is SecurityError
+    assert commit_reveal.ValidationError is ValidationError
 
 
 class TestCommitRevealScheme:
@@ -106,7 +120,7 @@ class TestCommitFunctionality:
     def test_commit_large_integer(self, scheme):
         """Test committing to large integer values."""
         value = 2**1024  # Very large integer
-        commitment, salt = scheme.commit(value)
+        commitment, _salt = scheme.commit(value)
 
         assert isinstance(commitment, bytes)
         assert len(commitment) == 32
@@ -155,7 +169,7 @@ class TestRevealFunctionality:
     def test_reveal_wrong_salt(self, scheme):
         """Test revealing with wrong salt."""
         value = "secret"
-        commitment, salt = scheme.commit(value)
+        commitment, _salt = scheme.commit(value)
         wrong_salt = secrets.token_bytes(32)
 
         result = scheme.reveal(value, wrong_salt, commitment)
@@ -164,7 +178,7 @@ class TestRevealFunctionality:
     def test_reveal_wrong_commitment(self, scheme):
         """Test revealing with wrong commitment."""
         value = "secret"
-        commitment, salt = scheme.commit(value)
+        _commitment, salt = scheme.commit(value)
         wrong_commitment = secrets.token_bytes(32)
 
         result = scheme.reveal(value, salt, wrong_commitment)

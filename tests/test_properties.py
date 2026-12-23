@@ -1,9 +1,11 @@
 """Property-based tests using hypothesis for robust testing of cryptographic properties."""
 
 import pytest
-from hypothesis import given, strategies as st, assume, settings
-from hypothesis.stateful import RuleBasedStateMachine, Bundle, rule, initialize
-from commit_reveal.core import CommitRevealScheme
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
+from hypothesis.stateful import Bundle, RuleBasedStateMachine, initialize, rule
+
+from commit_reveal import CommitRevealScheme
 from commit_reveal.validation import (
     SecurityError,
     ValidationError,
@@ -63,6 +65,7 @@ class TestCommitRevealProperties:
         scheme = CommitRevealScheme()
         commitment, salt = scheme.commit(value)
         assert scheme.reveal(value, salt, commitment) is True
+        assert scheme.verify(value, salt, commitment) is True
 
     @given(safe_integers())
     def test_commit_reveal_integer_roundtrip(self, value):
@@ -265,7 +268,7 @@ class TestSecurityProperties:
         """
         from unittest import mock
 
-        import commit_reveal.core as core
+        from commit_reveal import core
 
         scheme = CommitRevealScheme()
         commitment, salt = scheme.commit(value)

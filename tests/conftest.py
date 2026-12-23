@@ -1,7 +1,9 @@
-import pytest
-import tempfile
 import shutil
+import tempfile
 from pathlib import Path
+
+import pytest
+
 from commit_reveal.core import CommitRevealScheme
 
 
@@ -60,7 +62,6 @@ def isolate_filesystem():
     """Isolate each test to prevent interference."""
     # This fixture automatically runs for each test
     # It doesn't do much in this case, but can be extended
-    pass
 
 
 # Custom markers for test categorization

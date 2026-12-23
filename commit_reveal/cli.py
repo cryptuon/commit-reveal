@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Legacy CLI tool for the commit-reveal library.
 
@@ -12,7 +11,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from commit_reveal import CommitRevealScheme
 
@@ -35,8 +34,8 @@ def save_commitment(
     name: str,
     commitment: bytes,
     salt: bytes,
-    value: Optional[str] = None,
-    zkp_data: Optional[Dict[str, Any]] = None,
+    value: str | None = None,
+    zkp_data: dict[str, Any] | None = None,
 ) -> None:
     """Save a commitment to the storage directory."""
     storage_path = ensure_storage_directory()
@@ -61,7 +60,7 @@ def save_commitment(
         json.dump(data, f, indent=2)
 
 
-def _zkp_data_to_json(zkp_data: Dict[str, Any]) -> Dict[str, Any]:
+def _zkp_data_to_json(zkp_data: dict[str, Any]) -> dict[str, Any]:
     """Serialize a proof (same layout as the secure CLI)."""
     public_key = zkp_data["public_key"]
     return {
@@ -72,7 +71,7 @@ def _zkp_data_to_json(zkp_data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _proof_dict(proof: Tuple[Tuple[int, int], bytes, int, int]) -> Dict[str, Any]:
+def _proof_dict(proof: tuple[tuple[int, int], bytes, int, int]) -> dict[str, Any]:
     """Turn the tuple returned by create_zkp_proof into a dict."""
     public_key, R_compressed, challenge, response = proof
     return {
@@ -83,7 +82,7 @@ def _proof_dict(proof: Tuple[Tuple[int, int], bytes, int, int]) -> Dict[str, Any
     }
 
 
-def load_commitment(name: str) -> Optional[Dict[str, Any]]:
+def load_commitment(name: str) -> dict[str, Any] | None:
     """Load a commitment from the storage directory."""
     storage_path = get_storage_path()
     commitment_file = storage_path / f"{name}.json"
@@ -92,12 +91,12 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
         return None
 
     with open(commitment_file, "r") as f:
-        data: Dict[str, Any] = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     return data
 
 
-def list_commitments() -> List[str]:
+def list_commitments() -> list[str]:
     """List all commitments in the storage directory."""
     storage_path = get_storage_path()
     if not storage_path.exists():

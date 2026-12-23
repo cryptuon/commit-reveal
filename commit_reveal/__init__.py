@@ -1,5 +1,5 @@
 from .core import CommitRevealScheme
-from .validation import ValidationError, SecurityError
+from .validation import SecurityError, ValidationError
 
 __version__ = "1.0.0"
-__all__ = ["CommitRevealScheme", "ValidationError", "SecurityError"]
+__all__ = ["CommitRevealScheme", "SecurityError", "ValidationError"]

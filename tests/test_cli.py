@@ -1,20 +1,21 @@
-import pytest
 import json
+import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-import sys
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 # Add the parent directory to the path to import the CLI module
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from commit_reveal.cli import (
-    get_storage_path,
-    ensure_storage_directory,
-    save_commitment,
-    load_commitment,
-    list_commitments,
     delete_commitment,
+    ensure_storage_directory,
+    get_storage_path,
+    list_commitments,
+    load_commitment,
     main,
+    save_commitment,
 )
 
 
@@ -35,21 +36,20 @@ class TestStorageUtilities:
         path = get_storage_path()
         assert path == Path("/custom/home/.commit-reveal")
 
-    def test_ensure_storage_directory(self):
+    def test_ensure_storage_directory(self, tmp_path):
         """Test ensuring storage directory exists."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            with patch("commit_reveal.cli.get_storage_path") as mock_get_path:
-                storage_path = Path(temp_dir) / ".commit-reveal"
-                mock_get_path.return_value = storage_path
+        with patch("commit_reveal.cli.get_storage_path") as mock_get_path:
+            storage_path = tmp_path / ".commit-reveal"
+            mock_get_path.return_value = storage_path
 
-                # Directory shouldn't exist initially
-                assert not storage_path.exists()
+            # Directory shouldn't exist initially
+            assert not storage_path.exists()
 
-                # Ensure directory is created
-                result = ensure_storage_directory()
-                assert storage_path.exists()
-                assert storage_path.is_dir()
-                assert result == storage_path
+            # Ensure directory is created
+            result = ensure_storage_directory()
+            assert storage_path.exists()
+            assert storage_path.is_dir()
+            assert result == storage_path
 
 
 class TestCommitmentStorage:
@@ -420,8 +420,8 @@ class TestCLIErrorHandling:
         """Test handling of CommitRevealScheme errors."""
         # Make the scheme raise an exception
         mock_scheme = MagicMock()
-        mock_scheme.commit.side_effect = Exception("Test error")
+        mock_scheme.commit.side_effect = RuntimeError("Test error")
         mock_scheme_class.return_value = mock_scheme
 
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError, match="Test error"):
             main()

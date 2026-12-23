@@ -1,6 +1,8 @@
-import pytest
-import time
 import statistics
+import time
+
+import pytest
+
 from commit_reveal.core import CommitRevealScheme
 
 
@@ -200,8 +202,8 @@ class TestPerformanceBenchmarks:
 
     def test_concurrent_operations_simulation(self, scheme):
         """Simulate concurrent operations (single-threaded test)."""
-        import threading
         import queue
+        import threading
 
         results = queue.Queue()
         errors = queue.Queue()
@@ -217,7 +219,7 @@ class TestPerformanceBenchmarks:
                             f"Worker {worker_id}: Invalid reveal for operation {i}"
                         )
                 results.put(f"Worker {worker_id} completed {num_operations} operations")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - relay worker failures to the test
                 errors.put(f"Worker {worker_id} error: {e}")
 
         # Simulate 5 concurrent workers with 100 operations each
