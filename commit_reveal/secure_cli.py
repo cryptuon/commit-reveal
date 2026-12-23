@@ -115,19 +115,8 @@ def delete_commitment(name: str) -> bool:
     commitment_file = storage_path / f"{safe_name}.json"
 
     if commitment_file.exists():
-        # Secure deletion - overwrite file before unlinking
-        try:
-            # Write random data to overwrite the file
-            import secrets
-
-            with open(commitment_file, "wb") as f:
-                f.write(secrets.token_bytes(1024))
-            commitment_file.unlink()
-            return True
-        except OSError:
-            # Fallback to regular deletion
-            commitment_file.unlink()
-            return True
+        commitment_file.unlink()
+        return True
     return False
 
 

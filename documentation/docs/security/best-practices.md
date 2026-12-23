@@ -80,22 +80,16 @@ commitment, salt = cr.commit("value", salt=custom_salt)
 
 ## Memory Handling
 
-```python
-from commit_reveal.validation import SecureString, secure_wipe_bytes
+Keep secrets short-lived and avoid unnecessary copies. Python's immutable
+`bytes` and `str` objects cannot be overwritten in place. The deprecated
+`secure_wipe_bytes` does nothing, and `SecureString.clear()` only drops the
+wrapper's reference to the string.
 
-# For sensitive string data
-sensitive = SecureString("my secret")
-# ... use it ...
-sensitive.clear()
-
-# For sensitive bytes
-secret_bytes = b"key material"
-# ... use it ...
-secure_wipe_bytes(secret_bytes)
-```
-
-!!! note
-    Python's garbage collector and string immutability make true secure wiping difficult. For applications requiring guaranteed memory security, consider hardware security modules (HSMs) or secure enclaves.
+Where an API accepts a mutable buffer, read directly into a `bytearray` you
+control and overwrite it in a `finally` block with
+`buffer[:] = b"\x00" * len(buffer)`. This only changes that buffer. Use
+operating system protections such as process isolation and encrypted swap
+to limit exposure of other copies.
 
 ## Network Security
 

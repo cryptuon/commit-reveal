@@ -55,7 +55,7 @@ Commitments:
 commit-reveal-secure delete <name>
 ```
 
-Securely delete a commitment. Overwrites the file with random data before unlinking. Requires confirmation.
+Delete a commitment after confirmation.
 
 #### clean
 
@@ -63,7 +63,9 @@ Securely delete a commitment. Overwrites the file with random data before unlink
 commit-reveal-secure clean
 ```
 
-Securely delete all commitments. Lists them first and requires confirmation.
+List all commitments and delete them after confirmation.
+
+Both commands unlink files. Neither guarantees that the stored data is erased.
 
 ### Global Options
 
@@ -77,7 +79,6 @@ Securely delete all commitments. Lists them first and requires confirmation.
 - **No plaintext storage** -- values are never written to disk
 - **Secure prompting** -- uses `getpass`, input is not echoed
 - **File permissions** -- all files created with `0600` (owner-only)
-- **Secure deletion** -- files overwritten with random data before removal
 - **Audit trail** -- all operations logged
 
 ### Storage
