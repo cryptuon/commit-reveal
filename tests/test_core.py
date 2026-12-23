@@ -5,14 +5,18 @@ import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 import commit_reveal
 from commit_reveal import audit as audit_module
 from commit_reveal.audit import AuditTrail
 from commit_reveal.core import CommitRevealScheme
 from commit_reveal.validation import SecurityError, ValidationError
+from commit_reveal.zkp import SchnorrZKP
 
 
 def test_public_exports():
@@ -323,6 +327,34 @@ class TestZeroKnowledgeProofs:
         proof = zkp_scheme.create_zkp_proof(value, salt, commitment)
 
         assert zkp_scheme.verify_zkp_proof(commitment, *proof) is True
+
+    @pytest.mark.parametrize("public_key", [(1, 1), (0, 0)])
+    def test_verify_zkp_proof_rejects_off_curve_key(self, zkp_scheme, public_key):
+        commitment, salt = zkp_scheme.commit("secret")
+        _, R, challenge, response = zkp_scheme.create_zkp_proof(
+            "secret", salt, commitment
+        )
+        with pytest.raises(ValidationError):
+            zkp_scheme.verify_zkp_proof(commitment, public_key, R, challenge, response)
+
+    def test_verify_zkp_proof_rejects_infinity(self, zkp_scheme):
+        commitment, salt = zkp_scheme.commit("secret")
+        key, _, challenge, response = zkp_scheme.create_zkp_proof(
+            "secret", salt, commitment
+        )
+        with pytest.raises(ValidationError):
+            zkp_scheme.verify_zkp_proof(commitment, key, bytes(33), challenge, response)
+
+    @given(x=st.integers(min_value=0, max_value=2**64))
+    def test_zkp_rejects_off_curve_keys_before_multiplication(self, x):
+        verifier = SchnorrZKP()
+        # x**3 + 7 is strictly between zero and p, so y = 0 cannot satisfy it.
+        with patch.object(verifier.curve, "point_multiply", return_value=None) as mul:
+            assert (
+                verifier.verify_proof((x, 0), bytes(32), b"\x02" + bytes(32), 1, 1)
+                is False
+            )
+            mul.assert_not_called()
 
     def test_verify_zkp_proof_disabled(self, non_zkp_scheme):
         """Test verifying ZKP proof when ZKP is disabled."""
