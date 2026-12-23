@@ -1,6 +1,8 @@
 import hashlib
 import json
 import secrets
+import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -607,3 +609,102 @@ class TestAuditMalformedRecords:
         assert [e["event_id"] for e in report["events"]] == [event_id]
         assert report["integrity_check"]["integrity_verified"] is False
         assert [f["line"] for f in report["integrity_check"]["failed_events"]] == [2]
+
+
+class TestAuditSessionContext:
+    """Test suite for the thread-local audit session context (#51)."""
+
+    @pytest.fixture
+    def audit(self, tmp_path):
+        return AuditTrail(audit_dir=tmp_path / "audit")
+
+    def test_fresh_thread_has_no_session_context(self, audit):
+        """A fresh thread starts with (None, None) as its session context."""
+        assert audit.get_session_context() == (None, None)
+
+        contexts = []
+        thread = threading.Thread(
+            target=lambda: contexts.append(audit.get_session_context())
+        )
+        thread.start()
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+        assert contexts == [(None, None)]
+
+    def test_set_session_context_generates_distinct_session_ids(self, audit):
+        """Each call generates a fresh session ID and updates the user."""
+        assert audit.get_session_context() == (None, None)
+
+        first = audit.set_session_context(user_id="alice")
+        assert audit.get_session_context() == ("alice", first)
+        uuid.UUID(first)  # Session IDs are UUID strings.
+
+        second = audit.set_session_context(user_id="bob")
+        assert second != first
+        assert audit.get_session_context() == ("bob", second)
+        uuid.UUID(second)
+
+    def test_threads_keep_isolated_session_contexts(self, audit):
+        """Two threads sharing one AuditTrail keep their own contexts, and the
+        parent thread's context is unchanged."""
+        parent_user = "parent"
+        parent_session = audit.set_session_context(user_id=parent_user)
+
+        barrier = threading.Barrier(2)
+        errors = []
+        worker_sessions = {}
+
+        def worker(name):
+            try:
+                session = audit.set_session_context(user_id=name)
+                worker_sessions[name] = session
+                # Both threads must have set their contexts before either
+                # checks, otherwise a shared (non-thread-local) store could
+                # pass by lucky ordering.
+                barrier.wait(timeout=10)
+                if audit.get_session_context() != (name, session):
+                    errors.append(f"{name} context changed")
+            except Exception as exc:  # noqa: BLE001 - relay worker failures to the test
+                errors.append(f"{name}: {exc!r}")
+
+        threads = [
+            threading.Thread(target=worker, args=("alice",)),
+            threading.Thread(target=worker, args=("bob",)),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+
+        assert errors == []
+        assert worker_sessions["alice"] != worker_sessions["bob"]
+        assert audit.get_session_context() == (parent_user, parent_session)
+
+    def test_get_events_filters_by_user_and_session(self, audit):
+        """Logged events can be retrieved by user ID and by session ID."""
+        alice_session = audit.set_session_context(user_id="alice")
+        alice_event = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        bob_session = audit.set_session_context(user_id="bob")
+        bob_event = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        assert [e["event_id"] for e in audit.get_events(user_id="alice")] == [
+            alice_event
+        ]
+        assert [e["event_id"] for e in audit.get_events(user_id="bob")] == [bob_event]
+        assert [e["event_id"] for e in audit.get_events(session_id=alice_session)] == [
+            alice_event
+        ]
+        assert [e["event_id"] for e in audit.get_events(session_id=bob_session)] == [
+            bob_event
+        ]
+        assert [
+            e["event_id"]
+            for e in audit.get_events(user_id="alice", session_id=bob_session)
+        ] == []
+        assert audit.get_events(user_id="nobody") == []
+        assert audit.get_events(session_id="no-such-session") == []
