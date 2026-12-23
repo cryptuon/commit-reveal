@@ -2,10 +2,12 @@
 
 The audit trail logs commit-reveal operations. It is enabled by default.
 
-!!! warning "Integrity, not tamper evidence"
-    Each event carries an unkeyed SHA-256 hash of its own fields. That detects accidental
-    corruption, but anyone who can write the log file can edit an event and recompute its hash,
-    or delete events. Events are not chained or signed yet.
+!!! warning "Limits of the hash chain"
+    The chain uses unkeyed SHA-256. Anyone with write access can rewrite an event
+    and recompute its hash and all following links, or replace the entire log.
+    Removing a suffix (even the whole log) leaves no later link to check.
+    Keep a trusted copy of the latest event hash and count elsewhere if you
+    need to detect rollback or replacement.
 
 ## Overview
 
@@ -88,15 +90,34 @@ events = audit.get_events(
 
 ### Integrity Verification
 
-Each event includes a cryptographic integrity hash. Verify the entire trail:
+Each new event stores the preceding event's `integrity_hash` in `prev_hash`.
+The first event in a new file uses 64 zeroes. SHA-256 covers all JSON fields
+except `integrity_hash`, including `prev_hash`. Object keys are sorted and
+JSON whitespace is normalized, so formatting alone does not affect verification.
+
+Changing an event without updating its hash fails on that line. Recomputing
+only that hash breaks the next link, if one exists. Deleting a first or
+interior chained event, inserting an unrelated line, or reordering chained
+events breaks the first affected link. Use one writer process per file.
+Threads in one process serialize appends.
+
+Older events without `prev_hash` are accepted at the start of the file.
+Verification checks their individual hashes and counts them as unchained.
+The first new event links to the last legacy hash. Earlier legacy events
+have no ordering or deletion protection. An unchained record after a chained
+one fails verification. A fully legacy log can still pass, so check
+`unchained_events` if you require a chain throughout.
+
+Verify the entire trail with `AuditTrail.verify_integrity()`.
 
 ```python
 result = audit.verify_integrity()
 
 print(result["total_events"])       # Total events in the trail
 print(result["verified_events"])    # Events that passed verification
-print(result["failed_events"])      # List of failed event IDs
-print(result["integrity_verified"]) # True if all events are intact
+print(result["unchained_events"])   # Records without prev_hash
+print(result["failed_events"])      # First failure is at index 0, with a 1-based line
+print(result["integrity_verified"]) # True if all available checks pass
 ```
 
 ### Exporting Reports
