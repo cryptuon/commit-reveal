@@ -32,7 +32,11 @@ def ensure_storage_directory() -> Path:
 
 
 def save_secure_commitment(
-    name: str, commitment: bytes, salt: bytes, zkp_data: Optional[Dict[str, Any]] = None
+    name: str,
+    commitment: bytes,
+    salt: bytes,
+    zkp_data: Optional[Dict[str, Any]] = None,
+    hash_algorithm: str = "sha256",
 ) -> None:
     """
     Save a commitment securely without storing the plaintext value.
@@ -42,6 +46,7 @@ def save_secure_commitment(
         commitment: The commitment bytes
         salt: The salt bytes
         zkp_data: Optional ZKP proof data
+        hash_algorithm: Algorithm used to create the commitment
     """
     storage_path = ensure_storage_directory()
     safe_name = sanitize_filename(name)
@@ -54,6 +59,9 @@ def save_secure_commitment(
         "zkp": zkp_data is not None,
         "version": "2.0",  # Mark as secure version
     }
+
+    if hash_algorithm != "sha256":
+        data["hash_algorithm"] = hash_algorithm
 
     # Save ZKP data if provided (but never the original value)
     if zkp_data is not None:
@@ -245,7 +253,9 @@ Security Notes:
                         "response": response,
                     }
 
-                save_secure_commitment(args.name, commitment, salt, zkp_data)
+                save_secure_commitment(
+                    args.name, commitment, salt, zkp_data, cr.hash_algorithm
+                )
                 print(f"✓ Commitment '{args.name}' created successfully")
                 print(f"Commitment: {commitment.hex()}")
                 if args.zkp:
