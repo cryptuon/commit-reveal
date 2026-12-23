@@ -7,6 +7,7 @@ to ensure secure operation of the commit-reveal scheme.
 
 import hashlib
 import re
+import warnings
 from typing import Optional, Tuple, Union
 
 
@@ -429,29 +430,23 @@ def sanitize_filename(filename: str) -> str:
 
 
 def secure_wipe_bytes(data: bytes) -> None:
-    """
-    Attempt to securely wipe bytes from memory.
-
-    Note: This is best-effort in Python due to garbage collection
-    and string immutability. For truly secure applications, consider
-    using specialized libraries.
-
-    Args:
-        data: The bytes to wipe
-    """
-    if isinstance(data, bytes):
-        # In Python, we can't actually overwrite bytes objects
-        # but we can at least clear references
-        del data
+    """Deprecated. This function does nothing and cannot erase immutable bytes."""
+    warnings.warn(
+        "secure_wipe_bytes is deprecated and does not erase immutable bytes.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
 
 
 class SecureString:
-    """
-    A more secure string implementation that attempts to clear
-    sensitive data when no longer needed.
-    """
+    """Deprecated. Clearing this wrapper cannot erase the underlying string."""
 
     def __init__(self, value: str):
+        warnings.warn(
+            "SecureString is deprecated and does not erase immutable strings.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self._value = value
         self._cleared = False
 
@@ -466,10 +461,10 @@ class SecureString:
         return f"SecureString(length={len(self._value)})"
 
     def clear(self) -> None:
-        """Clear the secure string."""
+        """Drop the wrapper's reference without erasing the string."""
         self._value = ""
         self._cleared = True
 
     def __del__(self) -> None:
-        """Clear on deletion."""
+        """Release the wrapper's reference on deletion."""
         self.clear()

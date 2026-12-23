@@ -277,6 +277,8 @@ Full documentation at [docs.cryptuon.com/commit-reveal](https://docs.cryptuon.co
 
 ## Security
 
+`secure_wipe_bytes` and `SecureString` are deprecated. Neither erases the underlying data.
+
 See [SECURITY.md](SECURITY.md) for the security policy, threat model, and how to report a vulnerability privately.
 
 ## Contributing
