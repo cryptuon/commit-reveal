@@ -28,6 +28,10 @@ packages = [{include = "commit_reveal"}]
 
 [tool.poetry.dependencies]
 python = ">=3.10"
+mcp = { version = "^1.12", optional = true }
+
+[tool.poetry.extras]
+mcp = ["mcp"]
 
 [tool.poetry.group.dev.dependencies]
 # Testing
@@ -60,6 +64,7 @@ mkdocs-minify-plugin = "^0.7"
 commit-reveal = "commit_reveal.cli:main"
 commit-reveal-secure = "commit_reveal.secure_cli:main"
 commit-reveal-migrate = "commit_reveal.migrate:main"
+commit-reveal-mcp = "commit_reveal.mcp_server:main"
 
 [tool.poetry.urls]
 "Bug Tracker" = "https://github.com/cryptuon/commit-reveal/issues"
