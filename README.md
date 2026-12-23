@@ -103,7 +103,7 @@ sequenceDiagram
 | Commitments with SHA-256/384/512, SHA3-256/384/512, BLAKE2b/2s | ✅ works | [`core.py`](commit_reveal/core.py) |
 | Constant-time reveal check (`hmac.compare_digest`) and input validation | ✅ works | [`validation.py`](commit_reveal/validation.py) |
 | Schnorr proofs on secp256k1 bound to the commitment | ✅ works | [`zkp.py`](commit_reveal/zkp.py) |
-| Audit trail with per-event SHA-256 integrity hashes (detects accidental corruption; not yet tamper-evident against someone who can rewrite the log) | ✅ works | [`audit.py`](commit_reveal/audit.py) |
+| SHA-256 audit chain (detects broken links, but a writer can truncate the log or recompute the chain) | ✅ works | [`audit.py`](commit_reveal/audit.py) |
 | Secure CLI that never stores plaintext values on disk | ✅ works | [`secure_cli.py`](commit_reveal/secure_cli.py) |
 | Zero runtime dependencies (stdlib only), `mypy --strict` clean | ✅ works | [`pyproject.toml`](pyproject.toml) |
 | Property-based tests with Hypothesis | ✅ works | [`tests/`](tests/) |
