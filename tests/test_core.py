@@ -390,6 +390,44 @@ class TestEdgeCases:
         assert isinstance(commitment, bytes)
         assert scheme.reveal(value, salt, commitment) is True
 
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            chr(0xD800),  # lone high surrogate
+            chr(0xDFFF),  # lone low surrogate
+            "ok" + chr(0xD800) + "ok",
+            chr(0xDC00) + chr(0xDC01),
+        ],
+    )
+    def test_lone_surrogate_commit_raises_validation_error(self, scheme, bad):
+        """Lone surrogates are not valid UTF-8; commit must raise the
+        documented ValidationError, not UnicodeEncodeError (#47)."""
+        with pytest.raises(ValidationError, match="UTF-8"):
+            scheme.commit(bad)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            chr(0xD800),  # lone high surrogate
+            chr(0xDFFF),  # lone low surrogate
+            "ok" + chr(0xD800) + "ok",
+            chr(0xDC00) + chr(0xDC01),
+        ],
+    )
+    def test_lone_surrogate_reveal_raises_validation_error(self, scheme, bad):
+        """reveal validates the value before recomputing, so it must reject
+        the same unencodable strings (#47)."""
+        with pytest.raises(ValidationError, match="UTF-8"):
+            scheme.reveal(bad, b"\x00" * 32, b"\x00" * 32)
+
+    def test_combining_characters_round_trip(self, scheme):
+        """Combining and precomposed characters must still round-trip (#47)."""
+        value = "e\u0301 \u00e9 \U0001f510"
+        commitment, salt = scheme.commit(value)
+
+        assert isinstance(commitment, bytes)
+        assert scheme.reveal(value, salt, commitment) is True
+
     def test_negative_integer_commit(self, scheme):
         """Test committing to negative integer."""
         value = -42

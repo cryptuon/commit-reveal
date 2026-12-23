@@ -125,6 +125,15 @@ def validate_string_value(value: str) -> str:
     if "\x00" in value:
         raise SecurityError("String contains null bytes")
 
+    # Lone surrogates cannot be encoded as UTF-8; commit() would leak a
+    # UnicodeEncodeError instead of the documented ValidationError (issue #47).
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as err:
+        raise ValidationError(
+            "String contains characters that cannot be encoded as UTF-8"
+        ) from err
+
     # Path-like values are fine: only hashed, never used as a path.
 
     return value
