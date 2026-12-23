@@ -6,12 +6,13 @@ This utility helps users migrate from the old format that stored plaintext
 values to the new secure format that doesn't store sensitive data.
 """
 
+import hmac
 import json
 import sys
 from pathlib import Path
 from typing import Dict, Any, List
 
-from commit_reveal.validation import sanitize_filename
+from commit_reveal.validation import ValidationError, sanitize_filename
 
 
 def get_storage_path() -> Path:
@@ -24,7 +25,7 @@ def get_storage_path() -> Path:
 def load_old_commitment(name: str) -> Dict[str, Any]:
     """Load a commitment in the old format."""
     storage_path = get_storage_path()
-    commitment_file = storage_path / f"{name}.json"
+    commitment_file = storage_path / f"{sanitize_filename(name)}.json"
 
     if not commitment_file.exists():
         raise FileNotFoundError(f"Commitment '{name}' not found")
@@ -73,7 +74,7 @@ def backup_commitment(name: str, data: Dict[str, Any]) -> None:
     backup_dir = storage_path / "backup"
     backup_dir.mkdir(mode=0o700, exist_ok=True)
 
-    backup_file = backup_dir / f"{name}.json.backup"
+    backup_file = backup_dir / f"{sanitize_filename(name)}.json.backup"
     with open(backup_file, "w") as f:
         json.dump(data, f, indent=2)
 
@@ -131,6 +132,29 @@ def migrate_commitment(name: str, create_backup: bool = True) -> bool:
         return False
 
 
+def _purge_backups(backups: List[Path]) -> None:
+    """Verify the entire batch on disk before deleting any backup."""
+    for backup in backups:
+        name = backup.name.removesuffix(".json.backup")
+        if name != sanitize_filename(name) or backup.is_symlink():
+            raise ValidationError(f"Invalid backup path: {backup}")
+        with backup.open() as f:
+            original = json.load(f)
+        migrated = load_old_commitment(name)
+        if migrated.get("version") != "2.0" or "value" in migrated:
+            raise ValidationError(f"'{name}' has not been migrated")
+        for field in ("commitment", "salt"):
+            if not hmac.compare_digest(migrated[field], original[field]):
+                raise ValidationError(f"{field} mismatch for '{name}'")
+
+    for backup in backups:
+        backup.unlink()
+    backup_dir = get_storage_path() / "backup"
+    if backup_dir.is_dir() and not any(backup_dir.iterdir()):
+        backup_dir.rmdir()
+    print(f"Removed {len(backups)} verified backups.")
+
+
 def main() -> None:
     import argparse
 
@@ -145,8 +169,8 @@ WARNING: After migration, you will no longer be able to use the old CLI
 commands that relied on stored values. You must use the secure CLI instead.
 
 The migration process:
-1. Creates backups of all old commitments
-2. Removes plaintext values from storage
+1. Keeps backups containing plaintext values in ~/.commit-reveal/backup/ by default
+2. Removes plaintext values from the active commitment files
 3. Updates the format version
 4. Sets secure file permissions
 
@@ -154,6 +178,7 @@ Examples:
   migrate --list                    # List commitments needing migration
   migrate --all                     # Migrate all commitments
   migrate --name my-commitment      # Migrate specific commitment
+  migrate --all --purge-backups     # Verify and delete backups after migration
   migrate --all --no-backup         # Migrate without creating backups
         """,
     )
@@ -166,7 +191,14 @@ Examples:
 
     parser.add_argument("--name", help="Migrate a specific commitment by name")
 
-    parser.add_argument(
+    backup_options = parser.add_mutually_exclusive_group()
+    backup_options.add_argument(
+        "--purge-backups",
+        action="store_true",
+        help="Verify commitment and salt, then delete this migration's backups "
+        "or all existing backups if used alone",
+    )
+    backup_options.add_argument(
         "--no-backup",
         action="store_true",
         help="Don't create backups (not recommended)",
@@ -180,7 +212,7 @@ Examples:
 
     args = parser.parse_args()
 
-    if not any([args.list, args.all, args.name]):
+    if not any([args.list, args.all, args.name, args.purge_backups]):
         parser.print_help()
         return
 
@@ -197,9 +229,13 @@ Examples:
             return
 
         create_backup = not args.no_backup
+        backup_dir = get_storage_path() / "backup"
+        if create_backup and backup_dir.is_symlink():
+            raise ValidationError(f"Invalid backup directory: {backup_dir}")
 
+        failed = False
         if args.name:
-            # Migrate specific commitment
+            args.name = sanitize_filename(args.name)
             if args.name not in find_old_commitments():
                 print(
                     f"Commitment '{args.name}' doesn't need migration or doesn't exist."
@@ -216,8 +252,7 @@ Examples:
 
             if migrate_commitment(args.name, create_backup):
                 print(f"✓ Successfully migrated '{args.name}'")
-                if create_backup:
-                    print(f"  Backup created in backup/{args.name}.json.backup")
+                migrated_names = [args.name]
             else:
                 print(f"✗ Failed to migrate '{args.name}'")
                 sys.exit(1)
@@ -244,19 +279,36 @@ Examples:
                     print("Migration cancelled.")
                     return
 
-            migrated_count = 0
+            if any(name != sanitize_filename(name) for name in old_commitments):
+                raise ValidationError("Unsafe commitment filename in storage")
+            migrated_names = []
             for name in old_commitments:
                 if migrate_commitment(name, create_backup):
-                    migrated_count += 1
+                    migrated_names.append(name)
                     print(f"✓ Migrated '{name}'")
                 else:
                     print(f"✗ Failed to migrate '{name}'")
 
+            failed = len(migrated_names) != len(old_commitments)
             print(
-                f"\nMigration complete: {migrated_count}/{len(old_commitments)} commitments migrated"
+                f"\nMigration complete: {len(migrated_names)}/{len(old_commitments)} commitments migrated"
             )
-            if create_backup:
-                print("Backups stored in backup/ directory")
+        else:
+            _purge_backups(list(backup_dir.glob("*.json.backup")))
+            return
+
+        if args.purge_backups and not failed:
+            _purge_backups(
+                [backup_dir / f"{name}.json.backup" for name in migrated_names]
+            )
+        elif create_backup:
+            print(f"WARNING: Backups in {backup_dir} contain plaintext values.")
+            print(
+                "To verify and remove them, run commit-reveal-migrate --purge-backups"
+            )
+
+        if failed:
+            sys.exit(1)
 
     except KeyboardInterrupt:
         print("\nMigration cancelled.", file=sys.stderr)

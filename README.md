@@ -260,6 +260,9 @@ class CommitRevealScheme:
 | `commit-reveal-migrate` | Migrate from legacy to secure format |
 | `commit-reveal` | Legacy CLI (deprecated) |
 
+By default, migration keeps plaintext values in `~/.commit-reveal/backup/`.
+Run `commit-reveal-migrate --purge-backups` to verify and remove those backups.
+
 Enable ZKP for any command with `--zkp`:
 
 ```bash

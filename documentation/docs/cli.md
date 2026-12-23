@@ -103,16 +103,20 @@ commit-reveal-migrate --list
 # Migrate all commitments
 commit-reveal-migrate --all
 
+# Verify and remove backups from a previous migration
+commit-reveal-migrate --purge-backups
+
+# Migrate and remove the backups created by this run
+commit-reveal-migrate --all --purge-backups
+
 # Migrate without backups (not recommended)
 commit-reveal-migrate --all --no-backup
 ```
 
-The migration tool:
-
-- Creates secure backups of old data
-- Removes plaintext values from the new format
-- Sets proper file permissions
-- Verifies integrity of migrated data
+Migration removes plaintext values from the active files and sets their permissions
+to `0600`. **Backups in `~/.commit-reveal/backup/` still contain plaintext values.**
+Before deleting backups, `--purge-backups` checks that each migrated file has the
+same commitment and salt as its backup.
 
 ---
 
