@@ -166,8 +166,9 @@ class SchnorrZKP:
         Verifies that the prover knows the secret without revealing it.
         """
         try:
-            # Step 1: Decompress R (we need to reconstruct it)
-            # For verification, we compute R' = s*G - c*P and check if it matches
+            # Step 1: Reject invalid public keys before scalar multiplication.
+            if not self.curve.is_valid_point(public_key):
+                return False
 
             # Step 2: Compute s*G
             sG = self.curve.point_multiply(response, self.curve.G)
@@ -184,6 +185,8 @@ class SchnorrZKP:
                 R_prime = sG
 
             # Step 5: Compress R' and compare with transmitted R
+            if R_prime is None:
+                return False
             R_prime_compressed = self.curve.point_compress(R_prime)
 
             # Step 6: Verify challenge was computed correctly
