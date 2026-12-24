@@ -4,10 +4,12 @@ import secrets
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 import commit_reveal
+from commit_reveal import audit as audit_module
 from commit_reveal.audit import AuditTrail
 from commit_reveal.core import CommitRevealScheme
 from commit_reveal.validation import SecurityError, ValidationError
@@ -746,3 +748,32 @@ class TestAuditSessionContext:
         ] == []
         assert audit.get_events(user_id="nobody") == []
         assert audit.get_events(session_id="no-such-session") == []
+
+
+class TestPytestFilesystemIsolation:
+    """Default audit storage stays inside each test's temporary home (#53)."""
+
+    def test_default_audit_trail_uses_temporary_home(self, tmp_path):
+        assert Path.home() == tmp_path / "home"
+        scheme = CommitRevealScheme()
+        trail = audit_module.get_audit_trail()
+        assert scheme._audit is trail
+        assert trail.audit_dir == tmp_path / "home" / ".commit-reveal" / "audit"
+        assert trail.log_file.exists()
+
+    def test_custom_audit_trail_and_session_do_not_leak(self, tmp_path):
+        assert audit_module._audit_trail is None
+        trail = audit_module.get_audit_trail()
+        trail.set_session_context(user_id="alice")
+        custom = AuditTrail(audit_dir=tmp_path / "custom")
+
+        audit_module.set_audit_trail(custom)
+
+        assert audit_module.get_audit_trail() is custom
+        assert audit_module.get_audit_trail().audit_dir == tmp_path / "custom"
+
+    def test_each_test_starts_with_a_fresh_audit_cache(self, tmp_path):
+        assert audit_module._audit_trail is None
+        trail = audit_module.get_audit_trail()
+        assert trail.get_session_context() == (None, None)
+        assert trail.audit_dir == tmp_path / "home" / ".commit-reveal" / "audit"
