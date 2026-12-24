@@ -254,7 +254,7 @@ Security Notes:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
-        elif args.command == "reveal":
+        elif args.command in ("reveal", "verify"):
             # Reveal a value
             data = load_commitment(args.name)
             if not data:
@@ -296,11 +296,6 @@ Security Notes:
             except (ValidationError, SecurityError) as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
-
-        elif args.command == "verify":
-            # Alias for reveal
-            args.command = "reveal"
-            main()
 
         elif args.command == "verify-proof":
             # Verify a ZKP proof without revealing the value
