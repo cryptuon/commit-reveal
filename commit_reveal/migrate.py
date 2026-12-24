@@ -131,7 +131,7 @@ def migrate_commitment(name: str, create_backup: bool = True) -> bool:
         return False
 
 
-def _purge_backups(backups: List[Path]) -> None:
+def _purge_backups(backups: list[Path]) -> None:
     """Verify the entire batch on disk before deleting any backup."""
     for backup in backups:
         name = backup.name.removesuffix(".json.backup")
