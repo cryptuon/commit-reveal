@@ -125,6 +125,35 @@ class TestCommitFunctionality:
         assert isinstance(commitment, bytes)
         assert len(commitment) == 32
 
+    @pytest.mark.parametrize("size", [16, 1024])
+    def test_commit_accepts_boundary_salt_sizes(self, scheme, size):
+        salt = bytes(i % 256 for i in range(size))
+        commitment, used_salt = scheme.commit("boundary", salt)
+        assert used_salt == salt
+        assert scheme.reveal("boundary", salt, commitment) is True
+
+    @pytest.mark.parametrize(
+        ("salt", "error"),
+        [
+            (bytes(range(15)), SecurityError),
+            (bytes(i % 256 for i in range(1025)), ValidationError),
+            (b"\x00" * 32, SecurityError),
+            (b"\x01\x02\x03" * 11, SecurityError),
+            ("a-string-salt-1234", ValidationError),
+            (1234567890123456, ValidationError),
+            (bytearray(range(32)), ValidationError),
+        ],
+    )
+    def test_commit_rejects_invalid_salts(self, scheme, salt, error):
+        with pytest.raises(error):
+            scheme.commit("boundary", salt)
+
+    def test_commit_none_salt_generates_one(self, scheme):
+        commitment, salt = scheme.commit("boundary", None)
+        assert isinstance(salt, bytes)
+        assert len(salt) == 32
+        assert scheme.reveal("boundary", salt, commitment) is True
+
 
 class TestRevealFunctionality:
     """Test suite for reveal functionality."""
@@ -194,6 +223,21 @@ class TestRevealFunctionality:
 
         assert reveal_result == verify_result
         assert verify_result is True
+
+    @pytest.mark.parametrize(
+        ("salt", "error"),
+        [
+            (None, ValidationError),
+            (bytes(range(15)), SecurityError),
+            (bytes(i % 256 for i in range(1025)), ValidationError),
+            (b"\x00" * 32, SecurityError),
+            ("a-string-salt-1234", ValidationError),
+        ],
+    )
+    def test_reveal_rejects_invalid_salts(self, scheme, salt, error):
+        commitment, _ = scheme.commit("boundary")
+        with pytest.raises(error):
+            scheme.reveal("boundary", salt, commitment)
 
 
 class TestZeroKnowledgeProofs:
