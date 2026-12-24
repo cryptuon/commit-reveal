@@ -16,6 +16,23 @@ from typing import Any
 from .validation import sanitize_filename
 
 
+def _parse_audit_record(line: str) -> dict[str, Any]:
+    """Parse one audit JSONL line; raise JSONDecodeError/TypeError/ValueError when malformed."""
+    record = json.loads(line.strip())
+    if not isinstance(record, dict):
+        raise TypeError("record is not a JSON object")
+    timestamp = record.get("timestamp")
+    if timestamp is None:
+        raise ValueError("timestamp is missing")
+    if not isinstance(timestamp, str):
+        raise TypeError("timestamp must be a string")
+    try:
+        datetime.fromisoformat(timestamp)
+    except ValueError as e:
+        raise ValueError(f"invalid timestamp: {e}") from e
+    return record
+
+
 class AuditEvent:
     """Represents a single audit event."""
 
@@ -330,33 +347,29 @@ class AuditTrail:
             with open(self.log_file, "r", encoding="utf-8") as f:
                 for line in f:
                     try:
-                        event_data = json.loads(line.strip())
-
-                        # Apply filters
-                        if start_time:
-                            event_time = datetime.fromisoformat(event_data["timestamp"])
-                            if event_time < start_time:
-                                continue
-
-                        if end_time:
-                            event_time = datetime.fromisoformat(event_data["timestamp"])
-                            if event_time > end_time:
-                                continue
-
-                        if event_type and event_data.get("event_type") != event_type:
-                            continue
-
-                        if user_id and event_data.get("user_id") != user_id:
-                            continue
-
-                        if session_id and event_data.get("session_id") != session_id:
-                            continue
-
-                        events.append(event_data)
-
-                    except (json.JSONDecodeError, KeyError):
+                        event_data = _parse_audit_record(line)
+                    except (json.JSONDecodeError, TypeError, ValueError):
                         # Skip malformed log entries
                         continue
+
+                    # Apply filters
+                    if start_time or end_time:
+                        event_time = datetime.fromisoformat(event_data["timestamp"])
+                        if start_time and event_time < start_time:
+                            continue
+                        if end_time and event_time > end_time:
+                            continue
+
+                    if event_type and event_data.get("event_type") != event_type:
+                        continue
+
+                    if user_id and event_data.get("user_id") != user_id:
+                        continue
+
+                    if session_id and event_data.get("session_id") != session_id:
+                        continue
+
+                    events.append(event_data)
 
         except OSError:
             # Return empty list if log file doesn't exist or can't be read
@@ -379,9 +392,14 @@ class AuditTrail:
             with open(self.log_file, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
                     try:
-                        event_data = json.loads(line.strip())
-                        total_events += 1
+                        event_data = _parse_audit_record(line)
+                    except (json.JSONDecodeError, TypeError, ValueError) as e:
+                        failed_events.append(
+                            {"line": line_num, "error": f"Parse error: {e}"}
+                        )
+                        continue
 
+                    try:
                         # Reconstruct event and verify integrity
                         event = AuditEvent(
                             event_type=event_data["event_type"],
@@ -398,21 +416,23 @@ class AuditTrail:
                             event_data["timestamp"]
                         )
                         event.integrity_hash = event_data["integrity_hash"]
-
-                        if event.verify_integrity():
-                            verified_events += 1
-                        else:
-                            failed_events.append(
-                                {
-                                    "line": line_num,
-                                    "event_id": event_data["event_id"],
-                                    "timestamp": event_data["timestamp"],
-                                }
-                            )
-
-                    except (json.JSONDecodeError, KeyError) as e:
+                    except KeyError as e:
                         failed_events.append(
                             {"line": line_num, "error": f"Parse error: {e}"}
+                        )
+                        continue
+
+                    total_events += 1
+
+                    if event.verify_integrity():
+                        verified_events += 1
+                    else:
+                        failed_events.append(
+                            {
+                                "line": line_num,
+                                "event_id": event_data["event_id"],
+                                "timestamp": event_data["timestamp"],
+                            }
                         )
 
         except OSError:

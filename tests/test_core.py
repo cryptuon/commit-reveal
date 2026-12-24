@@ -1,9 +1,12 @@
 import hashlib
+import json
 import secrets
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 import commit_reveal
+from commit_reveal.audit import AuditTrail
 from commit_reveal.core import CommitRevealScheme
 from commit_reveal.validation import SecurityError, ValidationError
 
@@ -438,3 +441,125 @@ class TestSecurityProperties:
         for value in ("see ~/notes", "../README"):
             commitment, salt = scheme.commit(value)
             assert scheme.reveal(value, salt, commitment) is True
+
+
+class TestAuditMalformedRecords:
+    """Audit readers skip or report malformed JSONL records instead of aborting (#52)."""
+
+    @pytest.fixture
+    def audit(self, tmp_path):
+        return AuditTrail(audit_dir=tmp_path / "audit")
+
+    def _append_lines(self, audit, *lines):
+        with open(audit.log_file, "a", encoding="utf-8") as f:
+            for line in lines:
+                f.write(line)
+                f.write("\n")
+
+    def _event_ids(self, audit, **filters):
+        return [e["event_id"] for e in audit.get_events(**filters)]
+
+    def test_get_events_skips_malformed_records_and_returns_later_events(self, audit):
+        first = audit.log_event("commit", "create_commitment", {"commitment_name": "a"})
+        self._append_lines(
+            audit,
+            "not valid json",
+            "[1, 2, 3]",
+            json.dumps({"event_type": "commit", "timestamp": 123456789}),
+            json.dumps(
+                {"event_type": "commit", "timestamp": "2026-13-99T00:00:00+00:00"}
+            ),
+            json.dumps({"event_type": "commit"}),
+        )
+        second = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        assert self._event_ids(audit) == [first, second]
+
+    def test_get_events_filters_still_apply_with_malformed_records(self, audit):
+        alice_session = audit.set_session_context(user_id="alice")
+        alice_event = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        self._append_lines(
+            audit, "broken", json.dumps({"event_type": "commit", "timestamp": 42})
+        )
+        audit.set_session_context(user_id="bob")
+        bob_event = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        start = datetime.now(timezone.utc) - timedelta(minutes=1)
+        end = datetime.now(timezone.utc) + timedelta(minutes=1)
+        assert self._event_ids(
+            audit, user_id="bob", start_time=start, end_time=end
+        ) == [bob_event]
+        assert self._event_ids(audit, session_id=alice_session) == [alice_event]
+        assert self._event_ids(audit, user_id="nobody") == []
+
+    def test_verify_integrity_reports_malformed_lines_and_continues(self, audit):
+        audit.log_event("commit", "create_commitment", {"commitment_name": "a"})
+        self._append_lines(
+            audit,
+            "not valid json",
+            "[1, 2, 3]",
+            json.dumps({"event_type": "commit", "timestamp": 123456789}),
+            # Missing required fields.
+            json.dumps({"timestamp": "2026-12-23T00:00:00+00:00"}),
+        )
+        audit.log_event("reveal", "reveal_commitment", {"commitment_name": "b"})
+
+        result = audit.verify_integrity()
+
+        assert result["total_events"] == 2
+        assert result["verified_events"] == 2
+        assert [f["line"] for f in result["failed_events"]] == [2, 3, 4, 5]
+        assert all("error" in f for f in result["failed_events"])
+        assert result["integrity_verified"] is False
+
+    def test_clean_log_verifies_and_keeps_serialization(self, audit):
+        event_id = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+
+        result = audit.verify_integrity()
+        assert result["total_events"] == 1
+        assert result["verified_events"] == 1
+        assert result["failed_events"] == []
+        assert result["integrity_verified"] is True
+
+        [record] = audit.get_events()
+        assert record["event_id"] == event_id
+        assert set(record) == {
+            "event_id",
+            "timestamp",
+            "event_type",
+            "operation",
+            "details",
+            "success",
+            "user_id",
+            "session_id",
+            "integrity_hash",
+        }
+        assert len(record["integrity_hash"]) == 64
+
+    def test_export_audit_report_with_malformed_records(self, audit, tmp_path):
+        event_id = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        self._append_lines(audit, "[1, 2, 3]")
+
+        report_file = tmp_path / "report.json"
+        audit.export_audit_report(report_file)
+
+        report = json.loads(report_file.read_text(encoding="utf-8"))
+        assert set(report) == {
+            "generated_at",
+            "audit_log_file",
+            "integrity_check",
+            "events",
+        }
+        assert [e["event_id"] for e in report["events"]] == [event_id]
+        assert report["integrity_check"]["integrity_verified"] is False
+        assert [f["line"] for f in report["integrity_check"]["failed_events"]] == [2]
