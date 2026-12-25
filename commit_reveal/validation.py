@@ -29,6 +29,7 @@ def validate_hash_algorithm(algorithm: str) -> str:
 
     Raises:
         ValidationError: If the algorithm is not supported or secure
+        SecurityError: If the algorithm is deprecated or insecure
     """
     if not isinstance(algorithm, str):
         raise ValidationError("Hash algorithm must be a string")
