@@ -52,6 +52,35 @@ class TestCommitRevealScheme:
         with pytest.raises(ValidationError):
             CommitRevealScheme(hash_algorithm="invalid_hash")
 
+    def test_hash_algorithm_name_is_normalized(self):
+        """Test that case and surrounding whitespace are normalized."""
+        cr = CommitRevealScheme(hash_algorithm="  SHA3_256  ")
+        assert cr.hash_algorithm == "sha3_256"
+        assert cr._hash_func == hashlib.sha3_256
+
+        commitment, salt = cr.commit("normalized")
+        assert cr.reveal("normalized", salt, commitment) is True
+
+    @pytest.mark.parametrize("name", ["", "   ", None, 256])
+    def test_empty_whitespace_or_non_string_hash_is_rejected(self, name):
+        """Test that empty, whitespace-only and non-string names fail."""
+        with pytest.raises(ValidationError):
+            CommitRevealScheme(hash_algorithm=name)
+
+    def test_mixed_case_deprecated_hash_still_raises_security_error(self):
+        """Test that a deprecated algorithm is rejected after normalization."""
+        with pytest.raises(SecurityError, match="MD5|md5"):
+            CommitRevealScheme(hash_algorithm="  MD5  ")
+
+    def test_unavailable_hash_implementation_raises_validation_error(self, monkeypatch):
+        """Test the error when hashlib lacks an otherwise supported algorithm."""
+        monkeypatch.delattr(hashlib, "sha512")
+        with pytest.raises(
+            ValidationError,
+            match="Hash algorithm 'sha512' not available in this Python installation",
+        ):
+            CommitRevealScheme(hash_algorithm="sha512")
+
 
 class TestCommitFunctionality:
     """Test suite for commit functionality."""
