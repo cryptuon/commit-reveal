@@ -38,7 +38,7 @@ For a pure-Python library, "production" is **not** an expensive infrastructure p
 
 This is the bulk of "production" and it costs essentially nothing but engineering discipline:
 
-- **Publish / refresh on PyPI.** The package is already `commit-reveal` on PyPI at v1.0.0. Keep it current, sign releases, and cut versions from CI on tag. Cost: free (PyPI + GitHub Actions).
+- **Publish on PyPI.** The package is not on PyPI yet (tracked in [#12](https://github.com/cryptuon/commit-reveal/issues/12)); until then it is installed from GitHub. Once it is published, keep it current, sign releases, and cut versions from CI on tag. Cost: free (PyPI + GitHub Actions).
 - Nail the *Production-viability changes* below (coverage, security review, semver, typing, docs, CI).
 - No servers, no hosting, no ongoing spend. A library "in production" means *other people depend on the package* and it does not break them.
 
@@ -53,7 +53,7 @@ If a project wants commitments and Schnorr proofs *settled on-chain*, deploy a m
 | **Ethereum L1** | Dollars-to-tens per verify | Highest security and composability | Only when L1 finality is a hard requirement (e.g. high-value RWA settlement). |
 | **App-specific / local (no chain)** | Free | No public verifiability | Off-chain fairness (internal auctions, agent networks that gossip commitments). Many verifiable-AI setups never touch a chain. |
 
-**Recommendation:** publish/refresh on PyPI as step one (do this now, it is free). Add an on-chain verifier only when a concrete integration needs settlement, and when it does, deploy the minimal verify-only contract on an **Ethereum L2 (Base or Arbitrum)** — the best cost-to-security ratio. secp256k1 is deliberately the curve here precisely because EVM chains verify it cheaply.
+**Recommendation:** publish on PyPI as step one ([#12](https://github.com/cryptuon/commit-reveal/issues/12)); it is free. Add an on-chain verifier only when a concrete integration needs settlement, and when it does, deploy the minimal verify-only contract on an **Ethereum L2 (Base or Arbitrum)** — the best cost-to-security ratio. secp256k1 is deliberately the curve here precisely because EVM chains verify it cheaply.
 
 ## Production-viability changes (the checklist)
 
