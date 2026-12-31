@@ -11,15 +11,17 @@ from commit_reveal.audit import AuditTrail
 
 
 def test_default_scheme_leaves_read_only_home_empty(tmp_path, monkeypatch):
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    home = tmp_path / "read-only-home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
     monkeypatch.setattr(audit, "_audit_trail", None)
-    tmp_path.chmod(0o500)
+    home.chmod(0o500)
     try:
         scheme = CommitRevealScheme()
         scheme.commit("private bid")
-        assert not list(tmp_path.iterdir())
+        assert not list(home.iterdir())
     finally:
-        tmp_path.chmod(0o700)
+        home.chmod(0o700)
 
 
 def test_audit_is_lazy_and_records_one_event_per_call(tmp_path):
