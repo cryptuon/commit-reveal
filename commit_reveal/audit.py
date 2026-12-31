@@ -6,6 +6,7 @@ security-critical operations in the commit-reveal scheme.
 """
 
 import hashlib
+import hmac
 import json
 import os
 import tempfile
@@ -13,9 +14,17 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from .validation import sanitize_filename
+
+_GENESIS = "0" * 64
+_write_lock = threading.Lock()
+
+
+def _hash_fields(fields: dict[str, Any]) -> str:
+    data = json.dumps(fields, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
 def _parse_audit_record(line: str) -> dict[str, Any]:
@@ -46,6 +55,7 @@ class AuditEvent:
         success: bool = True,
         user_id: str | None = None,
         session_id: str | None = None,
+        prev_hash: str = _GENESIS,
     ):
         self.event_id = str(uuid.uuid4())
         self.timestamp = datetime.now(timezone.utc)
@@ -56,31 +66,13 @@ class AuditEvent:
         self.user_id = user_id
         self.session_id = session_id
 
-        # Create integrity hash
+        self.prev_hash = prev_hash
         self.integrity_hash = self._compute_integrity_hash()
 
     def _compute_integrity_hash(self) -> str:
-        """Compute integrity hash of the audit event."""
-        # Serialize event data in a deterministic way
-        event_data = {
-            "event_id": self.event_id,
-            "timestamp": self.timestamp.isoformat(),
-            "event_type": self.event_type,
-            "operation": self.operation,
-            "details": self.details,
-            "success": self.success,
-            "user_id": self.user_id,
-            "session_id": self.session_id,
-        }
+        return _hash_fields(self._fields())
 
-        # Create deterministic JSON string
-        json_str = json.dumps(event_data, sort_keys=True, separators=(",", ":"))
-
-        # Compute SHA-256 hash
-        return hashlib.sha256(json_str.encode("utf-8")).hexdigest()
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert audit event to dictionary."""
+    def _fields(self) -> dict[str, Any]:
         return {
             "event_id": self.event_id,
             "timestamp": self.timestamp.isoformat(),
@@ -90,18 +82,16 @@ class AuditEvent:
             "success": self.success,
             "user_id": self.user_id,
             "session_id": self.session_id,
-            "integrity_hash": self.integrity_hash,
+            "prev_hash": self.prev_hash,
         }
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert audit event to dictionary."""
+        return {**self._fields(), "integrity_hash": self.integrity_hash}
 
     def verify_integrity(self) -> bool:
         """Verify the integrity hash of this event."""
-        # Temporarily remove the hash and recompute
-        original_hash = self.integrity_hash
-        self.integrity_hash = ""
-        computed_hash = self._compute_integrity_hash()
-        self.integrity_hash = original_hash
-
-        return computed_hash == original_hash
+        return hmac.compare_digest(self._compute_integrity_hash(), self.integrity_hash)
 
 
 class AuditTrail:
@@ -236,13 +226,41 @@ class AuditTrail:
 
         return sanitized
 
+    @staticmethod
+    def _prepare_append(log: BinaryIO) -> str:
+        """Finish any missing newline and return the last hash without a full scan."""
+        size = log.seek(0, 2)
+        if not size:
+            return _GENESIS
+        window = 4096
+        while True:
+            log.seek(max(0, size - window))
+            data = log.read()
+            tail = data.rstrip(b"\r\n")
+            if window >= size or b"\n" in tail:
+                break
+            window *= 2
+
+        if not data.endswith(b"\n"):
+            log.write(b"\n")
+        try:
+            digest = json.loads(tail.rsplit(b"\n", 1)[-1])["integrity_hash"]
+            if isinstance(digest, str):
+                return digest
+        except (ValueError, KeyError, TypeError):
+            # Keep logging after a malformed record. Verification flags the damage.
+            pass
+        return _GENESIS
+
     def _write_event(self, event: AuditEvent) -> None:
-        """Write an audit event to the log file."""
+        """Link and append under one lock, including across AuditTrail instances."""
         try:
             self._ensure_log_file()
-            with open(self.log_file, "a", encoding="utf-8") as f:
-                json.dump(event.to_dict(), f, separators=(",", ":"))
-                f.write("\n")
+            with _write_lock, self.log_file.open("a+b") as log:
+                event.prev_hash = self._prepare_append(log)
+                event.integrity_hash = event._compute_integrity_hash()
+                record = json.dumps(event.to_dict(), separators=(",", ":"))
+                log.write(record.encode("utf-8") + b"\n")
         except OSError as e:
             # Log to stderr if we can't write to audit log
             import sys
@@ -388,51 +406,45 @@ class AuditTrail:
         total_events = 0
         verified_events = 0
         failed_events = []
+        unchained_events = 0
+        chained = False
+        previous = _GENESIS
+        required = {"event_id", "event_type", "operation", "details", "success"}
 
         try:
             with open(self.log_file, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
                     try:
-                        event_data = _parse_audit_record(line)
-                    except (json.JSONDecodeError, TypeError, ValueError) as e:
-                        failed_events.append(
-                            {"line": line_num, "error": f"Parse error: {e}"}
-                        )
-                        continue
-
-                    try:
-                        # Reconstruct event and verify integrity
-                        event = AuditEvent(
-                            event_type=event_data["event_type"],
-                            operation=event_data["operation"],
-                            details=event_data["details"],
-                            success=event_data["success"],
-                            user_id=event_data.get("user_id"),
-                            session_id=event_data.get("session_id"),
-                        )
-
-                        # Override with stored values
-                        event.event_id = event_data["event_id"]
-                        event.timestamp = datetime.fromisoformat(
-                            event_data["timestamp"]
-                        )
-                        event.integrity_hash = event_data["integrity_hash"]
-                    except KeyError as e:
+                        fields = _parse_audit_record(line)
+                        if not required.issubset(fields):
+                            raise ValueError("Missing event fields")
+                        digest = fields.pop("integrity_hash")
+                        if "prev_hash" in fields:
+                            chained = True
+                            linked = hmac.compare_digest(fields["prev_hash"], previous)
+                        else:
+                            unchained_events += 1
+                            linked = not chained
+                        valid = hmac.compare_digest(_hash_fields(fields), digest)
+                    except (ValueError, KeyError, TypeError) as e:
                         failed_events.append(
                             {"line": line_num, "error": f"Parse error: {e}"}
                         )
                         continue
 
                     total_events += 1
-
-                    if event.verify_integrity():
+                    previous = digest
+                    if valid and linked:
                         verified_events += 1
                     else:
                         failed_events.append(
                             {
                                 "line": line_num,
-                                "event_id": event_data["event_id"],
-                                "timestamp": event_data["timestamp"],
+                                "event_id": fields["event_id"],
+                                "timestamp": fields["timestamp"],
+                                "error": (
+                                    "Hash mismatch" if linked else "Broken hash chain"
+                                ),
                             }
                         )
 
@@ -443,6 +455,7 @@ class AuditTrail:
             "total_events": total_events,
             "verified_events": verified_events,
             "failed_events": failed_events,
+            "unchained_events": unchained_events,
             "integrity_verified": len(failed_events) == 0,
         }
 
