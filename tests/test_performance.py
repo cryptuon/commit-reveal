@@ -70,10 +70,11 @@ class TestPerformanceBenchmarks:
             commitments.append((value, salt, commitment))
 
         times = []
-        for value, salt, commitment in commitments:
+        for index, (value, salt, commitment) in enumerate(commitments):
             start_time = time.perf_counter()
-            scheme.reveal(value, salt, commitment)
+            valid = scheme.reveal(value, salt, commitment)
             end_time = time.perf_counter()
+            assert valid, f"reveal returned {valid!r} for sample {index} ({value!r})"
             times.append(end_time - start_time)
 
         avg_time = statistics.mean(times)
@@ -159,8 +160,10 @@ class TestPerformanceBenchmarks:
             commit_time = time.perf_counter() - start_time
 
             start_time = time.perf_counter()
-            scheme.reveal(value, salt, commitment)
+            valid = scheme.reveal(value, salt, commitment)
             reveal_time = time.perf_counter() - start_time
+
+            assert valid, f"reveal returned {valid!r} for {size}-byte value"
 
             # Performance should scale reasonably with input size
             assert (
