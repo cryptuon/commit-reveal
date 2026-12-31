@@ -1,9 +1,10 @@
 # MCP server
 
-Install the optional server in a Python 3.10+ environment.
+Install the optional server in a Python 3.10+ environment. The package is not
+on PyPI yet, so install it from GitHub.
 
 ```sh
-pip install "commit-reveal[mcp]"
+pip install "commit-reveal[mcp] @ git+https://github.com/cryptuon/commit-reveal.git"
 command -v commit-reveal-mcp
 ```
 
