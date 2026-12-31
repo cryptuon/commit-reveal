@@ -662,8 +662,11 @@ class TestAuditMalformedRecords:
         result = audit.verify_integrity()
 
         assert result["total_events"] == 2
-        assert result["verified_events"] == 2
-        assert [f["line"] for f in result["failed_events"]] == [2, 3, 4, 5]
+        # The event written after the unreadable lines cannot link to the
+        # first event, so the hash chain reports it as broken.
+        assert result["verified_events"] == 1
+        assert [f["line"] for f in result["failed_events"]] == [2, 3, 4, 5, 6]
+        assert result["failed_events"][-1]["error"] == "Broken hash chain"
         assert all("error" in f for f in result["failed_events"])
         assert result["integrity_verified"] is False
 
@@ -689,6 +692,7 @@ class TestAuditMalformedRecords:
             "success",
             "user_id",
             "session_id",
+            "prev_hash",
             "integrity_hash",
         }
         assert len(record["integrity_hash"]) == 64
