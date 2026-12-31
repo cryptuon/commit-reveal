@@ -7,6 +7,8 @@ security-critical operations in the commit-reveal scheme.
 
 import hashlib
 import json
+import os
+import tempfile
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -459,11 +461,19 @@ class AuditTrail:
             "events": self.get_events(),
         }
 
-        with open(output_file, "w", encoding="utf-8") as f:
-            json.dump(report, f, indent=2)
-
-        # Set secure permissions
-        output_file.chmod(0o600)
+        # Write to a temporary file that is created with mode 0o600, then move
+        # it into place, so the report is never readable by other users.
+        output_file = Path(output_file)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=output_file.parent, prefix=f".{output_file.name}.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(report, f, indent=2)
+            os.replace(tmp_name, output_file)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
 
 
 # Global audit trail instance

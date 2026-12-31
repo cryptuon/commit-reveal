@@ -1,6 +1,8 @@
 import hashlib
 import json
+import os
 import secrets
+import stat
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -678,6 +680,37 @@ class TestAuditMalformedRecords:
         assert [e["event_id"] for e in report["events"]] == [event_id]
         assert report["integrity_check"]["integrity_verified"] is False
         assert [f["line"] for f in report["integrity_check"]["failed_events"]] == [2]
+
+    @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+    @pytest.mark.parametrize("pre_existing", [False, True])
+    def test_export_audit_report_never_written_with_open_mode(
+        self, audit, tmp_path, monkeypatch, pre_existing
+    ):
+        audit.log_event("commit", "create_commitment", {"commitment_name": "a"})
+        report_file = tmp_path / "report.json"
+        if pre_existing:
+            report_file.write_text("{}", encoding="utf-8")
+            report_file.chmod(0o644)
+
+        modes_while_writing = []
+        real_dump = audit_module.json.dump
+
+        def recording_dump(obj, fp, *args, **kwargs):
+            modes_while_writing.append(stat.S_IMODE(os.fstat(fp.fileno()).st_mode))
+            return real_dump(obj, fp, *args, **kwargs)
+
+        monkeypatch.setattr(audit_module.json, "dump", recording_dump)
+        old_umask = os.umask(0o022)
+        try:
+            audit.export_audit_report(report_file)
+        finally:
+            os.umask(old_umask)
+
+        assert modes_while_writing == [0o600]
+        assert stat.S_IMODE(report_file.stat().st_mode) == 0o600
+        report = json.loads(report_file.read_text(encoding="utf-8"))
+        assert len(report["events"]) == 1
+        assert not list(tmp_path.glob(".report.json.*"))
 
 
 class TestAuditSessionContext:
