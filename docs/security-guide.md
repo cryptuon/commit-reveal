@@ -408,33 +408,16 @@ def unsafe_reveal(value, salt, commitment):
 
 ## Memory Security
 
-### Secure Memory Handling
+Keep secrets short-lived and avoid unnecessary copies. Python's immutable
+`bytes` and `str` objects cannot be overwritten in place. The deprecated
+`secure_wipe_bytes` does nothing, and `SecureString.clear()` only drops the
+wrapper's reference to the string.
 
-```python
-# The library attempts to clear sensitive data
-from commit_reveal.validation import SecureString
-
-# Use SecureString for sensitive data
-sensitive_value = SecureString("my secret")
-str_value = str(sensitive_value)  # Use the value
-sensitive_value.clear()  # Explicitly clear when done
-
-# For bytes, the library provides secure wiping attempts
-from commit_reveal.validation import secure_wipe_bytes
-
-sensitive_bytes = b"secret data"
-# Use the bytes...
-secure_wipe_bytes(sensitive_bytes)  # Best effort clearing
-```
-
-### Memory Limitations
-
-**Note**: Python's garbage collection and string immutability make true secure memory wiping difficult. For applications requiring guaranteed memory security, consider:
-
-1. Using specialized secure memory libraries
-2. Running in secure enclaves
-3. Using hardware security modules (HSMs)
-4. Implementing at the operating system level
+Where an API accepts a mutable buffer, read directly into a `bytearray` you
+control and overwrite it in a `finally` block with
+`buffer[:] = b"\x00" * len(buffer)`. This only changes that buffer. Use
+operating system protections such as process isolation and encrypted swap
+to limit exposure of other copies.
 
 ## Compliance and Standards
 
