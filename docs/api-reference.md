@@ -14,7 +14,8 @@ class CommitRevealScheme:
         self,
         hash_algorithm: str = 'sha256',
         use_zkp: bool = False,
-        enable_audit: bool = True
+        enable_audit: bool = False,
+        audit_trail: Optional[AuditTrail] = None
     ):
 ```
 
@@ -26,7 +27,9 @@ class CommitRevealScheme:
 
 - **use_zkp** (`bool`, optional): Enable zero-knowledge proof functionality. Default: `False`
 
-- **enable_audit** (`bool`, optional): Enable audit trail logging. Default: `True`
+- **enable_audit** (`bool`, optional): Log metadata-only audit events for commit, reveal, proof creation and proof verification. Default: `False`
+
+- **audit_trail** (`AuditTrail`, optional): Where to write events when auditing is enabled. Default: `~/.commit-reveal/audit`
 
 #### Raises
 

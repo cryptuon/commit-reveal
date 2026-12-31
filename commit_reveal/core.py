@@ -1,6 +1,9 @@
 import hashlib
 import hmac
 import secrets
+from collections.abc import Callable
+from functools import wraps
+from typing import Concatenate, ParamSpec, TypeVar
 
 from .audit import AuditTrail, get_audit_trail
 from .validation import (
@@ -16,6 +19,43 @@ from .validation import (
 )
 from .zkp import CommitmentZKP
 
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _audited(event_type: str, operation: str) -> Callable[
+    [Callable[Concatenate["CommitRevealScheme", _P], _R]],
+    Callable[Concatenate["CommitRevealScheme", _P], _R],
+]:
+    """Record one outcome per public call, including validation failures."""
+
+    def decorate(
+        method: Callable[Concatenate["CommitRevealScheme", _P], _R],
+    ) -> Callable[Concatenate["CommitRevealScheme", _P], _R]:
+        @wraps(method)
+        def wrapped(
+            self: "CommitRevealScheme", /, *args: _P.args, **kwargs: _P.kwargs
+        ) -> _R:
+            if self._audit is None:
+                return method(self, *args, **kwargs)
+
+            success = False
+            try:
+                result = method(self, *args, **kwargs)
+                success = result is not False
+                return result
+            finally:
+                self._audit.log_event(
+                    event_type,
+                    operation,
+                    {"hash_algorithm": self.hash_algorithm},
+                    success,
+                )
+
+        return wrapped
+
+    return decorate
+
 
 class CommitRevealScheme:
     """
@@ -30,7 +70,8 @@ class CommitRevealScheme:
         self,
         hash_algorithm: str = "sha256",
         use_zkp: bool = False,
-        enable_audit: bool = True,
+        enable_audit: bool = False,
+        audit_trail: AuditTrail | None = None,
     ):
         """
         Initialize the commit-reveal scheme.
@@ -38,7 +79,8 @@ class CommitRevealScheme:
         Args:
             hash_algorithm: The hash algorithm to use (default: sha256)
             use_zkp: Whether to use zero-knowledge proofs (default: False)
-            enable_audit: Whether to enable audit trail logging (default: True)
+            enable_audit: Whether to enable audit trail logging (default: False)
+            audit_trail: Optional destination when auditing is enabled
 
         Raises:
             ValidationError: If hash_algorithm is invalid
@@ -54,11 +96,13 @@ class CommitRevealScheme:
         else:
             self._zkp_system = None
 
+        self._audit: AuditTrail | None
         if enable_audit:
-            self._audit: AuditTrail | None = get_audit_trail()
+            self._audit = audit_trail if audit_trail is not None else get_audit_trail()
         else:
             self._audit = None
 
+    @_audited("commit", "create_commitment")
     def commit(
         self, value: str | int | bytes, salt: bytes | None = None
     ) -> tuple[bytes, bytes]:
@@ -78,6 +122,11 @@ class CommitRevealScheme:
             ValidationError: If value or salt is invalid
             SecurityError: If value or salt poses security risks
         """
+        return self._commit(value, salt)
+
+    def _commit(
+        self, value: str | int | bytes, salt: bytes | None
+    ) -> tuple[bytes, bytes]:
         # Validate inputs
         validated_value = validate_value(value)
         validated_salt = validate_salt(salt)
@@ -107,6 +156,7 @@ class CommitRevealScheme:
 
         return commitment, validated_salt
 
+    @_audited("reveal", "reveal_commitment")
     def reveal(self, value: str | int | bytes, salt: bytes, commitment: bytes) -> bool:
         """
         Reveal a value and verify it matches the commitment.
@@ -133,7 +183,7 @@ class CommitRevealScheme:
 
         try:
             # Recompute the commitment
-            recomputed_commitment, _ = self.commit(validated_value, validated_salt)
+            recomputed_commitment, _ = self._commit(validated_value, validated_salt)
 
             # Compare commitments securely
             return hmac.compare_digest(recomputed_commitment, validated_commitment)
@@ -158,6 +208,7 @@ class CommitRevealScheme:
         return self.reveal(value, salt, commitment)
 
     # Zero-Knowledge Proof methods
+    @_audited("zkp", "create_proof")
     def create_zkp_proof(
         self, value: str | int | bytes, salt: bytes, commitment: bytes
     ) -> tuple[tuple[int, int], bytes, int, int]:
@@ -194,6 +245,7 @@ class CommitRevealScheme:
 
         return self._zkp_system.create_commitment_proof(value, salt, commitment)
 
+    @_audited("zkp", "verify_proof")
     def verify_zkp_proof(
         self,
         commitment: bytes,

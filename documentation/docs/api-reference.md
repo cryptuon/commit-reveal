@@ -10,7 +10,8 @@ from commit_reveal import CommitRevealScheme
 scheme = CommitRevealScheme(
     hash_algorithm: str = 'sha256',
     use_zkp: bool = False,
-    enable_audit: bool = True
+    enable_audit: bool = False,
+    audit_trail: AuditTrail | None = None
 )
 ```
 
@@ -20,7 +21,8 @@ scheme = CommitRevealScheme(
 |-----------|------|---------|-------------|
 | `hash_algorithm` | `str` | `'sha256'` | Hash algorithm. See [supported algorithms](advanced/hash-algorithms.md). |
 | `use_zkp` | `bool` | `False` | Enable zero-knowledge proof functionality. |
-| `enable_audit` | `bool` | `True` | Enable audit trail logging. |
+| `enable_audit` | `bool` | `False` | Log metadata-only audit events for commit, reveal, proof creation and proof verification. |
+| `audit_trail` | `AuditTrail \| None` | `None` | Where to write events when auditing is enabled. Defaults to `~/.commit-reveal/audit`. |
 
 !!! failure "Raises"
     - **`ValidationError`** -- if `hash_algorithm` is unsupported

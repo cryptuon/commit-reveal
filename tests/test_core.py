@@ -849,10 +849,11 @@ class TestPytestFilesystemIsolation:
 
     def test_default_audit_trail_uses_temporary_home(self, tmp_path):
         assert Path.home() == tmp_path / "home"
-        scheme = CommitRevealScheme()
+        scheme = CommitRevealScheme(enable_audit=True)
         trail = audit_module.get_audit_trail()
         assert scheme._audit is trail
         assert trail.audit_dir == tmp_path / "home" / ".commit-reveal" / "audit"
+        scheme.commit("value")
         assert trail.log_file.exists()
 
     def test_custom_audit_trail_and_session_do_not_leak(self, tmp_path):

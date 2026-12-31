@@ -79,7 +79,7 @@ Both commands unlink files. Neither guarantees that the stored data is erased.
 - **No plaintext storage** -- values are never written to disk
 - **Secure prompting** -- uses `getpass`, input is not echoed
 - **File permissions** -- all files created with `0600` (owner-only)
-- **Audit trail** -- all operations logged
+- **Audit trail** -- off; the CLI does not enable auditing
 
 ### Storage
 
