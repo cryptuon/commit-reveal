@@ -8,6 +8,8 @@ to ensure secure operation of the commit-reveal scheme.
 import hashlib
 import re
 
+from .zkp import EllipticCurve
+
 
 class ValidationError(Exception):
     """Raised when input validation fails."""
@@ -277,11 +279,12 @@ def validate_zkp_public_key(public_key: tuple[int, int]) -> tuple[int, int]:
     if x < 0 or y < 0:
         raise ValidationError("Public key coordinates must be non-negative")
 
-    # secp256k1 field prime
-    p = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
-
-    if x >= p or y >= p:
+    curve = EllipticCurve()
+    if x >= curve.p or y >= curve.p:
         raise ValidationError("Public key coordinates out of field range")
+
+    if not curve.is_valid_point(public_key):
+        raise ValidationError("Public key must be on secp256k1")
 
     return public_key
 
@@ -362,7 +365,7 @@ def validate_zkp_compressed_point(R_compressed: bytes) -> bytes:
         raise ValidationError("Compressed point must be exactly 33 bytes")
 
     prefix = R_compressed[0]
-    if prefix not in (0x02, 0x03, 0x00):
+    if prefix not in (0x02, 0x03):
         raise ValidationError("Invalid compressed point prefix")
 
     return R_compressed
