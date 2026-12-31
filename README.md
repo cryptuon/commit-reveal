@@ -154,6 +154,12 @@ assert scheme.verify_zkp_proof(
 assert scheme.verify_commitment_consistency("secret", salt, commitment, public_key)
 ```
 
+### MCP server
+
+The package is not on PyPI, so install the optional stdio server from git with
+`pip install "commit-reveal[mcp] @ git+https://github.com/cryptuon/commit-reveal.git"`.
+See [MCP setup and forecast example](documentation/docs/mcp.md) for Claude Code, Claude Desktop, Cursor and VS Code.
+
 ### CLI
 
 ```bash

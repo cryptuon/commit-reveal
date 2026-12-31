@@ -62,6 +62,7 @@ nav:
           - Error Handling: advanced/error-handling.md
   - API Reference: api-reference.md
   - CLI: cli.md
+  - MCP server: mcp.md
   - Project:
       - Changelog: changelog.md
       - Contributing: contributing.md
